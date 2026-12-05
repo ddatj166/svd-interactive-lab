@@ -1,0 +1,34 @@
+.webcam-controls { align-self: start; }
+.webcam-controls .actions { flex-wrap: wrap; }
+.webcam-controls .actions > button { flex: 1 1 8rem; }
+.webcam-field { display: grid; gap: .35rem; margin-block: .8rem; }
+.webcam-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.webcam-field output { color: var(--accent, #356255); font-variant-numeric: tabular-nums; }
+.webcam-field select, .webcam-field input { width: 100%; max-width: 100%; }
+.webcam-media, .webcam-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.webcam-media { position: relative; }
+.webcam-video-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.webcam-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: .9rem; }
+.webcam-figure { min-width: 0; margin: 0; }
+.webcam-figure figcaption { margin-block-end: .45rem; font-size: .86rem; font-weight: 650; }
+.webcam-figure canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: .65rem; background-color: #e6e5dd; }
+.webcam-lab[data-mirrored] .webcam-figure canvas { transform: scaleX(-1); }
+.webcam-figure canvas[data-transparent="true"] {
+  background: conic-gradient(#e9e7df 25%, #f8f7f2 0 50%, #e9e7df 0 75%, #f8f7f2 0) 0 0 / 20px 20px;
+}
+.webcam-statusbar { display: flex; align-items: center; gap: .7rem; margin-block: 0 .9rem; min-height: 1.6rem; }
+.webcam-statusbar::before { content: ''; width: .55rem; height: .55rem; border-radius: 50%; background: #78867d; flex: none; }
+.webcam-statusbar[data-state="working"]::before { background: #9a672c; }
+.webcam-statusbar[data-state="active"]::before { background: #328166; }
+.webcam-statusbar[data-state="error"]::before { background: #b5544a; }
+.webcam-spectrum { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; }
+.webcam-basis { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr; gap: .9rem; align-items: center; }
+.webcam-basis[hidden] { display: none; }
+.webcam-basis .webcam-field { max-width: 15rem; }
+.webcam-empty-note { font-size: .83rem; }
+.webcam-telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .55rem; margin-block: .8rem 0; }
+.webcam-telemetry strong { font-variant-numeric: tabular-nums; display: block; }
+.webcam-telemetry span { font-size: .8rem; }
+@media (max-width: 540px) {
+  .webcam-stages, .webcam-media, .webcam-basis { grid-template-columns: minmax(0, 1fr); }
+}

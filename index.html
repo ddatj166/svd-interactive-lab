@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f2f8">
+  <meta name="description" content="Phòng thí nghiệm tương tác về phân rã giá trị kỳ dị và ứng dụng xử lý ảnh.">
+  <title>SVD Interactive Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./theory.css?v=14">
+  <link rel="stylesheet" href="./images.css">
+  <link rel="stylesheet" href="./webcam.css?v=9">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Đến thí nghiệm</a>
+  <header class="masthead">
+    <div class="frame masthead-inner">
+      <a class="brand" href="#svd" aria-label="SVD Interactive Lab, trang đầu">
+        <span class="brand-icon" aria-hidden="true">Σ</span>
+        <span><strong>SVD Interactive Lab</strong><small>Đại số tuyến tính · Mục 4.5</small></span>
+      </a>
+      <div class="top-actions">
+        <button id="present" class="mode-button" type="button" aria-pressed="false">Trình chiếu</button>
+        <button id="fullscreen" type="button">Toàn màn hình</button>
+      </div>
+    </div>
+  </header>
+  <div class="navigation"><nav class="frame tabs" id="tabs" aria-label="Thí nghiệm"></nav></div>
+  <main class="frame" id="workspace" tabindex="-1">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">SVD hoạt động thế nào?</h1>
+        <p id="page-description">Theo dõi một ma trận đổi hướng và độ dài của các vectơ, rồi dựng lại ma trận từ từng thành phần hạng 1.</p>
+      </div>
+      <div class="identity" id="identity" aria-hidden="true"><i>A</i><span>=</span><strong>U</strong><strong>Σ</strong><strong>V<sup>T</sup></strong></div>
+    </section>
+    <section id="demo" class="demo-bar" aria-label="Kịch bản trình chiếu" hidden>
+      <div><strong id="demo-step"></strong><span id="demo-note"></span></div>
+      <div class="actions"><button id="demo-prev" type="button">Quay lại</button><button id="demo-next" type="button">Tiếp theo</button></div>
+    </section>
+    <section id="experiment" aria-labelledby="page-title"></section>
+  </main>
+  <footer class="frame footer"><span>SVD Interactive Lab</span><span><i aria-hidden="true"></i> Tính toán trên thiết bị</span></footer>
+  <noscript><p class="frame">Bật JavaScript để chạy các thí nghiệm SVD.</p></noscript>
+  <script type="module" src="./app.mjs?v=14"></script>
+</body>
+</html>
