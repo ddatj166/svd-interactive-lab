@@ -8,6 +8,10 @@ const base = Float64Array.of(40, 60, 100, 120);
 const frames = [base, base.map((value) => value * 2), base.map((value) => value * 1.3)];
 const changed = () => Float64Array.of(40, 60, 136, 90);
 
+const rgbBase = Float64Array.of(100, 50, 100, 90, 100, 150);
+const rgbChanged = () => Float64Array.of(164.3, 50, 85.96, 90, 49.74, 150);
+const expectedColorResidual = Math.sqrt((64.3 ** 2 + 14.04 ** 2 + 50.26 ** 2) / 3);
+
 function checkSeparation(result) {
   assert.deepEqual([...result.estimate], [...base]);
   assert.deepEqual([...result.mask], [0, 0, 255, 255]);
@@ -26,6 +30,27 @@ test('fixed background has rank one and a known residual yields an exact mask', 
   assert.equal(highThreshold.foregroundPixels, 0);
   assert.throws(() => learnBackground([base], base.length), /hai khung nền/);
   assert.throws(() => separateBackground(model, Float64Array.of(1), 1, 20), /độ phân giải/);
+});
+
+test('RGB detects a chromatic change that preserves luminance', () => {
+  const rgbFrames = [rgbBase, rgbBase];
+  const model = learnBackground(rgbFrames, 2, 3);
+  const gray = (frame) => Float64Array.from({ length: 2 }, (_, pixel) =>
+    0.2126 * frame[pixel] + 0.7152 * frame[pixel + 2] + 0.0722 * frame[pixel + 4]);
+  const grayModel = learnBackground(rgbFrames.map(gray), 2);
+  const unchanged = separateBackground(model, rgbBase, 1, 20);
+  assert.equal(model.rows, 6);
+  assert.equal(model.rank, 1);
+  assert.deepEqual([...unchanged.mask], [0, 0]);
+  assert.equal(separateBackground(grayModel, gray(rgbChanged()), 1, 20).foregroundPixels, 0);
+  const result = separateBackground(model, rgbChanged(), 1, 20);
+  assert.deepEqual([...result.estimate], [...rgbBase]);
+  assert.deepEqual([...result.mask], [255, 0]);
+  assert.equal(result.foregroundPixels, 1);
+  assert.ok(Math.abs(result.residual[0] - expectedColorResidual) < 1e-5);
+  assert.ok(result.residual[1] < 1e-5);
+  assert.deepEqual([...separateBackground(model, rgbChanged(), 1, 60).mask], [0, 0]);
+  assert.throws(() => learnBackground(rgbFrames, 2), /cùng kích thước/);
 });
 
 test('stabilization keeps the same captured background as a person enters and exits', () => {
@@ -53,6 +78,34 @@ test('stabilization keeps the same captured background as a person enters and ex
   const obscured = reference.map((_, i) => i % 2 ? 255 : 0);
   const held = separateBackground(model, obscured, 1, 18, true, during.lighting);
   assert.deepEqual(held.lighting, { ...during.lighting, confident: false });
+});
+
+test('RGB stabilization removes an exposure change while retaining equal-luminance foreground', () => {
+  const pixelCount = 1200;
+  const reference = Float64Array.from({ length: 3 * pixelCount }, (_, index) =>
+    45 + (17 * (index % pixelCount)) % 108 + 10 * Math.floor(index / pixelCount));
+  const model = learnBackground([reference, reference], pixelCount, 3);
+  const foreground = reference.slice();
+  const foregroundCount = 240;
+  for (let pixel = 0; pixel < foregroundCount; pixel++) {
+    foreground[pixel] += 60;
+    foreground[pixel + pixelCount] -= 60 * 0.2126 / 0.7152;
+  }
+
+  const dimmed = foreground.map((value) => 0.86 * value - 30);
+  const brightened = reference.map((value) => 1.08 * value + 60);
+  const during = separateBackground(model, dimmed, 1, 20, true);
+  const after = separateBackground(model, brightened, 1, 20, true, during.lighting);
+
+  assert.equal(during.lighting.confident, true);
+  assert.equal(after.lighting.confident, true);
+  assert.ok(Math.abs(during.lighting.gain - 0.86) < 1e-10);
+  assert.ok(Math.abs(during.lighting.offset + 30) < 1e-10);
+  assert.equal(during.foregroundPixels, foregroundCount);
+  assert.ok(during.mask.every((value, index) => value === (index < foregroundCount ? 255 : 0)));
+  assert.deepEqual(during.estimate, Uint8ClampedArray.from(reference));
+  assert.equal(after.foregroundPixels, 0);
+  assert.ok(separateBackground(model, brightened, 1, 20).foregroundPixels > foregroundCount);
 });
 
 test('webcam Worker learns and returns frame results across transferable buffers', async () => {
@@ -86,11 +139,28 @@ test('webcam Worker learns and returns frame results across transferable buffers
     assert.equal(frame.byteLength, 0);
     assert.equal(result.id, 2);
     checkSeparation(result);
+    assert.deepEqual(result.frame, changed());
 
     worker.postMessage({ id: 3, kind: 'reset' });
     const missingBasis = await request({ id: 4, kind: 'separate', frame: base, rank: 1, threshold: 20 });
     assert.equal(missingBasis.kind, 'error');
     assert.equal(missingBasis.id, 4);
+
+    const rgbFrames = [rgbBase.slice(), rgbBase.slice()];
+    const rgbLearned = await request({
+      id: 5, kind: 'learn', frames: rgbFrames, pixelCount: 2, channels: 3,
+    }, rgbFrames.map((frame) => frame.buffer));
+    assert.equal(rgbLearned.numericalRank, 1);
+    assert.equal(rgbLearned.modes[0].length, 6);
+    const rgbFrame = rgbChanged();
+    const rgbResult = await request({
+      id: 6, kind: 'separate', frame: rgbFrame, rank: 1, threshold: 20,
+    }, [rgbFrame.buffer]);
+    assert.equal(rgbFrame.byteLength, 0);
+    assert.deepEqual(rgbResult.frame, rgbChanged());
+    assert.deepEqual([...rgbResult.estimate], [...rgbBase]);
+    assert.deepEqual([...rgbResult.mask], [255, 0]);
+    assert.equal(rgbResult.residual.length, 2);
   } finally {
     await worker.terminate();
   }

@@ -30,13 +30,19 @@ Hai phép nhân lần lượt tìm tọa độ của khung trong cơ sở nền 
 
 Hạng `k` quá nhỏ có thể giữ lại sai khác của nền trong phần dư. Hạng quá lớn có thể hấp thụ một phần tiền cảnh. Giảm ngưỡng `τ` giúp giữ vật thể có độ tương phản thấp nhưng có thể giữ cả nhiễu. Tăng ngưỡng giảm các đốm nhiễu nhưng có thể làm mất biên hoặc chi tiết mảnh.
 
+## Mở rộng cho khung hình RGB
+
+Ở chế độ RGB, mỗi cột của `D` nối ba kênh theo thứ tự R, G, B. Với 24 khung ở 160 × 120, ma trận có kích thước 57.600 × 24. Hệ thống phân rã ma trận này một lần và chiếu khung mới lên cùng một cơ sở cho cả ba kênh. Mỗi pixel được đánh dấu nếu căn trung bình bình phương của ba phần dư, `sqrt((rR² + rG² + rB²)/3)`, lớn hơn `τ`.
+
+Để kiểm tra ảnh hưởng của màu, dùng cùng video mẫu, hạng, ngưỡng và độ phân giải cho hai chế độ. Tắt ổn định sáng ở cả hai chế độ để đối chiếu ảnh hưởng của màu. Quan sát miếng màu vàng khi vật đi ngang giữa khung, nơi màu vàng có mức xám gần với tường.
+
 ## Ổn định độ sáng khi có người ra vào
 
 Webcam có thể tự tăng hoặc giảm phơi sáng khi trong khung có thêm người. Khi đó, ngay cả pixel thuộc nền cố định cũng đổi mức xám. Nếu chiếu trực tiếp, phần dư có thể tăng trên diện rộng và làm mặt nạ giữ nhầm nền.
 
 Mô-đun ước lượng biến đổi cường độ toàn khung `y ≈ a·m + c` trên các mẫu ở cùng tọa độ. `m` là cường độ nền tham chiếu lấy từ trung bình tập khung nền, `y` là cường độ khung mới, `a` là hệ số thay đổi độ tương phản và `c` là độ lệch sáng. Phép khớp đánh giá các mẫu khớp với nền và chỉ nhận hệ số mới khi có đủ mẫu đồng thuận. Khi thiếu mẫu đáng tin, hệ thống giữ hệ số gần nhất.
 
-Khung được quy đổi về mức sáng nền bằng `x = (y − c)/a` trước khi tính phần dư. Để người đi vào ít làm lệch phép chiếu, hệ thống dùng giá trị tham chiếu thay cho các pixel sai khác lớn khi **ước lượng nền**. Phần dư vẫn được tính từ khung thực đã hiệu chỉnh để phát hiện vật thể. Tất cả hiệu chỉnh diễn ra trên khung hình trong trình duyệt. Thiết bị camera dùng thiết lập mặc định.
+Khung được quy đổi về mức sáng nền bằng `x = (y − c)/a` trước khi tính phần dư. Để người đi vào ít làm lệch phép chiếu, hệ thống dùng giá trị tham chiếu thay cho các pixel sai khác lớn khi **ước lượng nền**. Phần dư vẫn được tính từ khung thực đã hiệu chỉnh để phát hiện vật thể. Tất cả hiệu chỉnh diễn ra trên khung hình trong trình duyệt. Ở chế độ RGB, các mẫu độ sáng được tính từ cả ba kênh. Cùng hệ số và độ lệch được áp dụng lên R, G và B trước khi tính mặt nạ từ phần dư RGB. Thiết bị camera dùng thiết lập mặc định.
 
 ## Kiểm chứng, giới hạn và hình minh họa
 

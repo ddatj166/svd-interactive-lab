@@ -78,6 +78,8 @@ with subprocess.Popen(cmd,stdin=subprocess.PIPE) as proc:
                 d=ImageDraw.Draw(frame)
                 d.rounded_rectangle([x-38,y-57,x+40,y+65],radius=14,fill=(39,108,104),outline=(31,82,82),width=4)
                 d.rounded_rectangle([x-34,y-55,x+34,y-10],radius=10,fill=(67,142,131))
+                # Similar luminance to the pale wall, with a clear chromatic difference.
+                d.rounded_rectangle([x-29,y-49,x+29,y-15],radius=5,fill=(252,207,35))
                 d.line([(x-26,y-4),(x+26,y-4)], fill=(90,180,161),width=3)
                 d.ellipse([x-9,y+19,x+9,y+37],fill=(222,188,119))
         proc.stdin.write(frame.tobytes())

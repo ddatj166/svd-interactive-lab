@@ -16,9 +16,9 @@ Python 3 chỉ phục vụ các tệp tĩnh. Web không cần cài NumPy, Node, 
 |---|---|
 | Hiểu SVD | Kéo góc của x, chọn từng phép biến đổi và so kết quả với Ax. Mở **Xấp xỉ hạng thấp** để đổi k. Ở mẫu 3 × 2 của sách, hai giá trị kỳ dị là 3 và √3. Giữ một thành phần cho 75% năng lượng và sai số Frobenius √3. |
 | Nén ảnh | Ảnh mặc định **Người quay phim** lấy riêng ô ảnh gốc từ hình minh họa trong SVD.pdf. Web cắt theo vùng ảnh khi giải mã và đưa về 192 × 192 để tính SVD. Có thể tải ảnh lên hoặc dán bằng `Ctrl+V`. Ảnh tải xuống là PNG dựng lại từ các hệ số đã chọn. |
-| Webcam | Đặt máy cố định, bật camera, ra khỏi khung và bấm thu nền. Khi có cơ sở, bước trở lại, kéo ngưỡng và xem tác dụng của bóng đổ. Khi đổi vị trí máy hoặc ánh sáng, thu nền lại. |
+| Webcam | Chọn **Ảnh xám** hoặc **RGB**. Đặt máy cố định, bật camera, ra khỏi khung và bấm **Thu nền**. Thử đổi chế độ rồi thu lại nền. Với **Video mẫu**, web tự phát lại và thu nền từ đầu clip. |
 
-**Clip dự phòng** nằm trong tab Webcam. Đó là cảnh tổng hợp do dự án tạo, có một đoạn nền trống đầu clip và một vật chuyển động. Clip dùng cùng phép học cơ sở, chiếu và tạo mask như camera. Có thể dùng ngay cả khi thiết bị không cấp quyền. Các ảnh mẫu vẽ bằng Canvas cũng do dự án tạo.
+**Video mẫu** trong tab Webcam dùng cùng phép học cơ sở, chiếu và tạo mặt nạ như camera. Sau đoạn nền trống, vật đi ngang có một miếng màu vàng gần mức xám của tường. Quan sát mặt nạ ở giữa khung khi vật đi qua, rồi đổi chế độ để xem lại từ đầu. Video mẫu dùng được khi thiết bị không cấp quyền camera.
 
 **Trình chiếu** mở kịch bản 3 bước và mục tiêu thời gian từng tab. **Khám phá** đưa trở lại các tham số và phép tính trung gian. Chế độ **Toàn màn hình** phụ thuộc trình duyệt. Phần tách nền dùng được trong báo cáo tại [Bao-cao-tach-nen-webcam-SVD.md](Bao-cao-tach-nen-webcam-SVD.md).
 
@@ -34,9 +34,11 @@ Python 3 chỉ phục vụ các tệp tĩnh. Web không cần cài NumPy, Node, 
 
 Tab webcam ghép các khung tập nền thành ma trận và phân rã một lần. Với khung mới, nền ước lượng là `Uₖ(Uₖᵀx)`. Phần dư `x − b` được ngưỡng hóa để sinh mặt nạ. Vật thể đứng yên trong lúc thu có thể bị đưa vào cơ sở, còn rung máy, bóng đổ và đổi sáng có thể xuất hiện trong mặt nạ.
 
+Với 24 khung ở 160 × 120, ảnh xám tạo ma trận 19.200 × 24. RGB trải ba kênh của mỗi khung theo thứ tự R, G, B thành một cột, tạo ma trận 57.600 × 24 và dùng một SVD chung. Mỗi pixel có một điểm sai khác `sqrt((rR² + rG² + rB²)/3)` để so với ngưỡng. RGB có thể giữ lại vùng tiền cảnh có màu khác nền dù mức xám gần nhau. Ở chế độ **Khám phá**, xem nền ước lượng, độ lớn phần dư, mặt nạ, thời gian tính SVD và FPS xử lý.
+
 Bấm **Khởi động lại camera** để đóng luồng hiện tại và mở luồng mới với thiết lập trình duyệt mặc định. Sau khi hình ổn định, thu nền với khung trống.
 
-**Ổn định độ sáng sau khi thu nền** dùng các pixel nền còn nhìn thấy để khớp mức sáng hiện tại với các khung nền đã thu. Web áp dụng hiệu chỉnh trên bản sao khung hình trước khi hiển thị và tách nền. Khi số pixel khớp quá ít, web giữ mức hiệu chỉnh gần nhất. Bỏ tích để xem khung hình nhận từ camera và phép chiếu SVD ban đầu. Nếu camera đổi góc hoặc thay đổi ánh sáng làm mất chi tiết trong vùng quá tối hoặc cháy sáng, hãy thu lại nền.
+Tùy chọn **Ổn định độ sáng sau khi thu nền** dùng các pixel nền còn nhìn thấy để khớp mức sáng hiện tại với các khung nền đã thu. Ở chế độ RGB, web ước lượng độ sáng từ ba kênh và áp dụng cùng một hiệu chỉnh lên R, G và B. Có thể bật hoặc tắt tùy chọn trên nền đã thu. Nếu camera đổi góc hoặc thay đổi ánh sáng làm mất chi tiết trong vùng quá tối hoặc cháy sáng, hãy thu lại nền.
 
 Tài liệu tham chiếu là Section 4.5.2, ví dụ ma trận 3 × 2 (trang 163–164), và Section 4.5.3, xấp xỉ hạng thấp và nén ảnh (trang 166–169). Tách nền webcam mở rộng ý tưởng xấp xỉ hạng thấp sang ma trận nhiều khung hình.
 

@@ -1,4 +1,4 @@
-const clipUrl = new URL('./assets/canh-mau.webm', import.meta.url).href;
+const clipUrl = new URL('./assets/canh-mau.webm?v=2', import.meta.url).href;
 const posterUrl = new URL('./assets/canh-mau.webp', import.meta.url).href;
 
 const lessons = {
@@ -17,6 +17,9 @@ export function mountWebcam(root) {
           <button type="button" data-demo>Video mẫu</button>
         </div>
         <label class="webcam-mirror-toggle"><input type="checkbox" data-mirror checked> Lật ngang</label>
+        <label class="webcam-field"><span>Chế độ xử lý</span><select data-color-space>
+          <option value="gray">Ảnh xám</option><option value="rgb">RGB</option>
+        </select></label>
         <label><input type="checkbox" data-stabilize checked> Ổn định độ sáng sau khi thu nền</label>
         <p class="muted webcam-empty-note">Giữ camera cố định. Khi thu nền, bước ra ngoài khung hình.</p>
         <div class="actions">
@@ -64,18 +67,18 @@ export function mountWebcam(root) {
           </div>
           <div class="webcam-stages detail-only">
             <figure class="webcam-figure"><figcaption>Nền ước lượng</figcaption><canvas data-estimate width="160" height="120" aria-label="Nền ước lượng B"></canvas></figure>
-            <figure class="webcam-figure"><figcaption>Phần dư |x − b|</figcaption><canvas data-residual width="160" height="120" aria-label="Độ lớn của phần dư"></canvas></figure>
+            <figure class="webcam-figure"><figcaption data-residual-label>Phần dư |x − b|</figcaption><canvas data-residual width="160" height="120" aria-label="Độ lớn của phần dư"></canvas></figure>
             <figure class="webcam-figure"><figcaption>Mask tiền cảnh</figcaption><canvas data-mask width="160" height="120" aria-label="Mask tiền cảnh"></canvas></figure>
           </div>
         </section>
         <section class="panel">
           <div class="section-head"><h2>Chiếu lên không gian nền</h2></div>
-          <p>Mỗi khung xám được trải thành một cột của D. SVD chọn các mẫu không gian uᵢ từ các khung đã thu. Với khung mới x, phép chiếu giữ phần biểu diễn được bằng các mẫu nền.</p>
-          <div class="formula" aria-label="b bằng U k nhân với U k chuyển vị nhân x, r bằng x trừ b">
-            b = Uₖ(Uₖᵀx), &nbsp; r = x − b, &nbsp; Mᵢ = 1 nếu |rᵢ| &gt; τ
+          <p data-frame-explanation></p>
+          <div class="formula">
+            b = Uₖ(Uₖᵀx), &nbsp; r = x − b, &nbsp; <span data-mask-formula></span>
           </div>
           <p class="muted">Bóng đổ hoặc đổi ánh sáng cũng làm tăng phần dư. Nếu camera đổi góc, hãy thu nền lại.</p>
-          <p class="muted">Khi ổn định sáng, x được đưa về mức sáng của nền đã thu trước khi chiếu. Bỏ tích để đối chiếu với khung gốc.</p>
+          <p class="muted">Ổn định sáng dùng các vùng nền còn nhìn thấy để hiệu chỉnh khung mới trước khi chiếu. Với RGB, cả ba kênh dùng cùng một mức hiệu chỉnh.</p>
           <div class="detail-only">
             <h3>Phổ giá trị kỳ dị của D</h3>
             <canvas data-spectrum class="webcam-spectrum" width="640" height="160" aria-label="Phổ giá trị kỳ dị của các khung nền"></canvas>
@@ -90,7 +93,7 @@ export function mountWebcam(root) {
               </div>
             </div>
             <p class="muted" data-performance></p>
-            <p class="muted">Video mẫu là cảnh tổng hợp có camera cố định. Vật đi ngang đi kèm bóng đổ để quan sát giới hạn của mask.</p>
+            <p class="muted">Trong video mẫu, miếng màu vàng có mức xám gần với tường. Xem mặt nạ khi vật đi ngang giữa khung, rồi đổi giữa Ảnh xám và RGB để đối chiếu.</p>
           </div>
         </section>
       </div>
@@ -137,9 +140,15 @@ export function mountWebcam(root) {
   let outputCount = 0;
   let latestFrameTime = 0;
   let learnedCount = 0;
+  let frameBuffer;
+  let canvasPixels;
+  let compositePixels;
 
   const sampleCount = () => Number(get('samples').value);
   const currentRank = () => Number(get('rank').value);
+  const isRgb = () => get('color-space').value === 'rgb';
+  const stabilization = { gray: true, rgb: false };
+  const useStabilization = () => get('stabilize').checked;
   const status = (message, state = '') => {
     get('status').textContent = message;
     get('status').dataset.state = state;
@@ -155,7 +164,20 @@ export function mountWebcam(root) {
     get('rank').disabled = !spectrum;
     get('snapshot').disabled = !processed;
     get('trained').textContent = `${captureFrames?.length ?? learnedCount} / ${sampleCount()}`;
-    get('dims').textContent = `${(width * height).toLocaleString('vi-VN')} × ${sampleCount()}`;
+    const rows = width * height * (isRgb() ? 3 : 1);
+    get('dims').textContent = `${rows.toLocaleString('vi-VN')} × ${sampleCount()}`;
+  }
+
+  function updateColorSpace() {
+    const rgb = isRgb();
+    get('stabilize').checked = stabilization[get('color-space').value];
+    get('residual-label').textContent = rgb ? 'Phần dư RMS của RGB' : 'Phần dư |x − b|';
+    get('frame-explanation').textContent = rgb
+      ? 'Mỗi khung là một cột của D, ghép lần lượt ba kênh R, G và B. Phép chiếu dựng cả ba kênh từ cùng một cơ sở nền. Mặt nạ dùng độ lớn phần dư RGB tại mỗi pixel.'
+      : 'Mỗi khung xám được trải thành một cột của D. SVD chọn các mẫu không gian uᵢ từ các khung đã thu. Với khung mới x, phép chiếu giữ phần biểu diễn được bằng các mẫu nền.';
+    get('mask-formula').textContent = rgb
+      ? 'sᵢ = √((r(R)² + r(G)² + r(B)²) / 3), Mᵢ = 1 nếu sᵢ > τ'
+      : 'Mᵢ = 1 nếu |rᵢ| > τ';
   }
 
   function fit(sourceImage, widthFrom, heightFrom) {
@@ -179,6 +201,8 @@ export function mountWebcam(root) {
       canvas.width = width;
       canvas.height = height;
     }
+    canvasPixels = outputContext.createImageData(width, height);
+    compositePixels = outputContext.createImageData(width, height);
     drawPoster();
   }
 
@@ -192,8 +216,11 @@ export function mountWebcam(root) {
     spectrum = undefined;
     modes = undefined;
     processed = undefined;
+    frameBuffer = undefined;
     latestFrameTime = 0;
     learnedCount = 0;
+    telemetryStart = performance.now();
+    inputCount = outputCount = 0;
     get('time').textContent = '—';
     get('fps').textContent = '—';
     get('performance').textContent = '';
@@ -270,15 +297,18 @@ export function mountWebcam(root) {
       : 'Tất cả khung nền bằng 0. Tỷ lệ năng lượng không xác định.';
   }
 
-  function renderGrayscale(context, pixels, transform) {
-    const pixelsImage = context.createImageData(width, height);
-    const values = pixelsImage.data;
-    for (let i = 0; i < pixels.length; i++) {
-      const value = transform ? transform(pixels[i]) : pixels[i];
-      values[i * 4] = values[i * 4 + 1] = values[i * 4 + 2] = value;
-      values[i * 4 + 3] = 255;
+  function renderPixels(context, pixels, channels = 1, transform = (value) => value) {
+    const values = canvasPixels.data;
+    const count = width * height;
+    for (let pixel = 0; pixel < count; pixel++) {
+      const offset = pixel * 4;
+      const red = transform(pixels[pixel]);
+      values[offset] = red;
+      values[offset + 1] = channels === 3 ? transform(pixels[pixel + count]) : red;
+      values[offset + 2] = channels === 3 ? transform(pixels[pixel + 2 * count]) : red;
+      values[offset + 3] = 255;
     }
-    context.putImageData(pixelsImage, 0, 0);
+    context.putImageData(canvasPixels, 0, 0);
   }
 
   function renderBasisMode() {
@@ -289,7 +319,7 @@ export function mountWebcam(root) {
     let magnitude = 0;
     for (const coefficient of mode) magnitude = Math.max(magnitude, Math.abs(coefficient));
     const scale = magnitude > 0 ? 127 / magnitude : 0;
-    renderGrayscale(modeCanvas.getContext('2d'), mode, (value) => 128 + value * scale);
+    renderPixels(modeCanvas.getContext('2d'), mode, isRgb() ? 3 : 1, (value) => 128 + value * scale);
     const coefficients = Array.from(mode.subarray(0, 6), (value) => value.toExponential(2));
     get('mode-summary').textContent = `σ${index + 1} = ${spectrum[index].toFixed(2)}. Sáu hệ số đầu [${coefficients.join(', ')}]. Màu xám giữa biểu thị 0.`;
   }
@@ -299,7 +329,7 @@ export function mountWebcam(root) {
     const { image, mask } = processed;
     const scheme = get('fill').value;
     const fill = scheme === 'olive' ? [217, 229, 218] : [54, 62, 67];
-    const output = outputContext.createImageData(width, height);
+    const output = compositePixels;
     output.data.set(image.data);
     for (let pixel = 0; pixel < mask.length; pixel++) {
       const offset = pixel * 4;
@@ -317,7 +347,7 @@ export function mountWebcam(root) {
 
   function workerForSession() {
     if (worker) return worker;
-    const current = new Worker(new URL('./webcam-worker.mjs?v=10', import.meta.url), { type: 'module' });
+    const current = new Worker(new URL('./webcam-worker.mjs?v=12', import.meta.url), { type: 'module' });
     current.onerror = () => {
       if (worker !== current) return;
       clearLearning();
@@ -347,9 +377,11 @@ export function mountWebcam(root) {
         if (video.paused) void video.play().catch(() => {});
         updateControls();
       } else if (data.kind === 'separate') {
-        if (stabilize !== get('stabilize').checked) return;
+        frameBuffer = data.frame;
+        if (stabilize !== useStabilization()) return;
         outputCount++;
         latestFrameTime = data.elapsed;
+        let caption = 'Khung gốc';
         if (stabilize) {
           const { gain, offset, confident } = data.lighting;
           if (gain !== 1 || offset !== 0) {
@@ -359,14 +391,14 @@ export function mountWebcam(root) {
               image.data[i + 2] = (image.data[i + 2] - offset) / gain;
             }
           }
-          inputContext.putImageData(image, 0, 0);
-          const caption = confident ? 'Khung đã ổn định sáng' : 'Khung xem trước · giữ mức bù gần nhất';
-          if (get('preview-label').textContent !== caption) get('preview-label').textContent = caption;
+          caption = confident ? 'Khung đã ổn định sáng' : 'Khung xem trước · giữ mức bù gần nhất';
         }
+        if (stabilize || isRgb()) inputContext.putImageData(image, 0, 0);
+        if (get('preview-label').textContent !== caption) get('preview-label').textContent = caption;
         processed = { image, mask: data.mask };
-        renderGrayscale(contexts[2], data.estimate);
-        renderGrayscale(contexts[3], data.residual, (value) => Math.min(255, Math.abs(value) * 2));
-        renderGrayscale(contexts[4], data.mask);
+        renderPixels(contexts[2], data.estimate, isRgb() ? 3 : 1);
+        renderPixels(contexts[3], data.residual, 1, (value) => Math.min(255, Math.abs(value) * 2));
+        renderPixels(contexts[4], data.mask);
         renderComposite();
         get('snapshot').disabled = false;
       }
@@ -383,27 +415,36 @@ export function mountWebcam(root) {
     updateControls();
     const id = ++requestId;
     pending = { id };
-    workerForSession().postMessage({ id, kind: 'learn', frames, pixelCount: width * height },
+    workerForSession().postMessage({ id, kind: 'learn', frames, pixelCount: width * height, channels: isRgb() ? 3 : 1 },
       frames.map((frame) => frame.buffer));
   }
 
   function capture() {
     fit(video, video.videoWidth, video.videoHeight);
     const image = captureContext.getImageData(0, 0, width, height);
-    const stabilize = Boolean(spectrum) && get('stabilize').checked;
-    if (!stabilize) {
+    const rgb = isRgb();
+    const stabilize = Boolean(spectrum) && useStabilization();
+    if (!stabilize && (!rgb || !processed)) {
       inputContext.putImageData(image, 0, 0);
       if (get('preview-label').textContent !== 'Khung gốc') get('preview-label').textContent = 'Khung gốc';
     }
     if (!captureFrames && (!spectrum || pending)) return;
-    const gray = new Float64Array(width * height);
-    for (let i = 0; i < gray.length; i++) {
+    const count = width * height;
+    const frame = frameBuffer ?? new Float64Array(count * (rgb ? 3 : 1));
+    frameBuffer = undefined;
+    const rgba = image.data;
+    for (let i = 0; i < count; i++) {
       const offset = i * 4;
-      const rgba = image.data;
-      gray[i] = .2126 * rgba[offset] + .7152 * rgba[offset + 1] + .0722 * rgba[offset + 2];
+      if (rgb) {
+        frame[i] = rgba[offset];
+        frame[i + count] = rgba[offset + 1];
+        frame[i + 2 * count] = rgba[offset + 2];
+      } else {
+        frame[i] = .2126 * rgba[offset] + .7152 * rgba[offset + 1] + .0722 * rgba[offset + 2];
+      }
     }
     if (captureFrames) {
-      captureFrames.push(gray);
+      captureFrames.push(frame);
       if (captureFrames.length === sampleCount()) {
         const frames = captureFrames;
         captureFrames = undefined;
@@ -416,8 +457,8 @@ export function mountWebcam(root) {
     const id = ++requestId;
     pending = { id, image, stabilize };
     workerForSession().postMessage({
-      id, kind: 'separate', frame: gray, rank: currentRank(), threshold: Number(get('threshold').value), stabilize,
-    }, [gray.buffer]);
+      id, kind: 'separate', frame, rank: currentRank(), threshold: Number(get('threshold').value), stabilize,
+    }, [frame.buffer]);
   }
 
   function schedule(token) {
@@ -541,6 +582,18 @@ export function mountWebcam(root) {
     lab.toggleAttribute('data-mirrored', event.currentTarget.checked);
   });
   get('mode').addEventListener('change', renderBasisMode);
+  get('stabilize').addEventListener('change', () => {
+    stabilization[get('color-space').value] = useStabilization();
+  });
+  get('color-space').addEventListener('change', () => {
+    updateColorSpace();
+    if (source === 'demo') {
+      void start('demo');
+      return;
+    }
+    clearLearning();
+    if (source) status('Đã đổi chế độ xử lý. Bấm Thu nền để ghi lại.', 'active');
+  });
   get('size').addEventListener('change', () => {
     resizeCanvases();
     clearLearning();
@@ -579,6 +632,7 @@ export function mountWebcam(root) {
   poster.src = posterUrl;
   resizeCanvases();
   renderSpectrum();
+  updateColorSpace();
   status(lessons.idle);
   updateControls();
 

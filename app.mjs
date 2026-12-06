@@ -17,8 +17,8 @@ const tabs = [
     id: 'webcam', label: 'Webcam', title: 'Xóa nền webcam',
     description: 'Thu các khung hình nền ở góc máy cố định. Chiếu từng khung hình mới lên cơ sở nền rồi dùng phần dư để tạo mask.',
     formula: '<i>b</i><span>=</span><strong>U<sub>k</sub></strong><span>(</span><strong>U<sub>k</sub><sup>T</sup></strong><i>x</i><span>)</span>',
-    demo: '120 giây · Thu nền với góc máy cố định, bước vào rồi ra khỏi khung, đối chiếu phần dư và mask khi bật hoặc tắt ổn định sáng.',
-    load: () => import('./webcam.mjs?v=10'), mount: 'mountWebcam',
+    demo: '120 giây · Thu nền ở góc máy cố định, rồi đối chiếu mặt nạ của Ảnh xám và RGB trên cùng một cảnh.',
+    load: () => import('./webcam.mjs?v=12'), mount: 'mountWebcam',
   },
 ];
 
