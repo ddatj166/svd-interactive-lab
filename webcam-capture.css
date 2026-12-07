@@ -1,0 +1,57 @@
+.capture-study { min-width: 0; }
+.capture-image-pair { display: grid; grid-template-columns: minmax(0, 32rem); gap: .8rem; }
+.capture-image-pair canvas, .capture-matrix-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .55rem;
+  background: var(--surface);
+}
+.capture-image-pair canvas { outline: 1px solid var(--line); }
+.capture-frame-wrap { position: relative; }
+.capture-frame-wrap canvas { cursor: crosshair; }
+.capture-frame-wrap i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #1d2025;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.capture-filmstrip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(58px, 1fr);
+  gap: .4rem;
+  padding: .25rem .2rem .5rem;
+  margin: .75rem -.2rem;
+  overflow-x: auto;
+}
+.capture-filmstrip button { padding: .22rem; min-height: 0; font-size: .75rem; }
+.capture-filmstrip canvas { width: 100%; height: auto; border-radius: .24rem; }
+.capture-pixel-controls, .capture-matrix-steps, .capture-matrix-actions {
+  display: flex;
+  gap: .45rem .65rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.capture-pixel-controls > span { font-size: .8rem; }
+.capture-pixel-controls label { display: flex; align-items: center; gap: .3rem; font-size: .87rem; }
+.capture-pixel-controls input { width: 4.6rem; }
+.capture-history-chart { width: 100%; height: auto; background: var(--surface); border-radius: .4rem; margin-block: .55rem; }
+.capture-stats table { width: 100%; }
+.capture-swatch { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; margin-right: .36rem; }
+.capture-explain { margin-top: .75rem; }
+.capture-samples { max-height: 12rem; margin-top: .55rem; }
+.capture-matrix-actions, .capture-matrix-view { margin-top: .7rem; }
+.capture-matrix-frame { max-width: 22rem; }
+.capture-matrix-view td { background: hsl(252 50% var(--cell-light, 98%)); }
+.capture-column { display: inline-grid; grid-template-columns: auto auto auto; gap: .6rem; align-items: stretch; font-variant-numeric: tabular-nums; }
+.capture-column > span { font-size: 1.5rem; color: var(--blue); align-self: start; }
+.capture-column div { display: grid; text-align: right; }
+.capture-matrix-actions label { font-size: .87rem; }
+@media (min-width: 900px) {
+  .capture-image-pair { max-width: 48rem; }
+}

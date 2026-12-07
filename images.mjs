@@ -2,7 +2,7 @@ const number = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 2});
 const matrixNumber = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 4});
 const tabData = {
   compression: {
-    matrix: 'A', fit: 'Ảnh xấp xỉ', error: 'Sai số A − Aₖ',
+    matrix: 'A', fit: 'Ảnh sau nén', error: 'Phần mất khi nén · A − Aₖ',
     prompt: 'Giữ bao nhiêu thành phần để còn đọc được chữ hoặc thấy đường viền?',
     formula: 'Aₖ = ∑ᵢ₌₁ᵏ σᵢuᵢvᵢᵀ',
     notes: 'Một ảnh xám là ma trận H × W. Ảnh RGB phân rã riêng ba kênh. Giữ k cặp vectơ và giá trị kỳ dị cần k(H + W + 1) hệ số mỗi kênh. Bản dựng vẫn có H × W pixel. Kích thước tệp PNG do bộ mã hóa PNG quyết định.',
@@ -153,6 +153,17 @@ async function uploadedFrame(file, limit) {
   }
 }
 
+const catSamples = {
+  'cat-color': { label: 'Mèo · ảnh màu', color: 'rgb' },
+  'cat-gray': { label: 'Mèo · ảnh xám', color: 'gray' },
+};
+
+async function catFrame(preset) {
+  const response = await fetch(new URL(`./assets/${preset}.png`, import.meta.url));
+  if (!response.ok) throw new Error('Không mở được ảnh mẫu mèo.');
+  return uploadedFrame(await response.blob(), 192);
+}
+
 async function cameramanFrame() {
   const response = await fetch(new URL('./assets/cameraman-source.png', import.meta.url));
   if (!response.ok) throw new Error('Không mở được ảnh Người quay phim.');
@@ -177,6 +188,43 @@ function put(canvas, data, w, h) {
   canvas.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0);
 }
 
+const retainedColor = '#6745a9';
+const discardedColor = '#a75c36';
+
+function plotCompressionSpectrum(canvas, values, k) {
+  const g = canvas.getContext('2d');
+  const width = canvas.width = 640;
+  const height = canvas.height = 228;
+  const padding = 10;
+  const baseline = height - padding;
+  const step = (width - 2 * padding) / Math.max(1, values.length);
+  const gap = Math.min(6, step * 0.24);
+  const max = values[0] || 1;
+  values.forEach((value, index) => {
+    if (value <= 0) return;
+    const barWidth = step - gap;
+    const barHeight = Math.max(1, value / max * (baseline - 20));
+    g.fillStyle = index < k ? retainedColor : discardedColor;
+    g.beginPath();
+    g.roundRect(padding + index * step + gap / 2, baseline - barHeight,
+      barWidth, barHeight, Math.min(4, barWidth / 2, barHeight / 2));
+    g.fill();
+  });
+  g.strokeStyle = '#a4a9b0';
+  g.beginPath();
+  g.moveTo(padding, baseline + 1);
+  g.lineTo(width - padding, baseline + 1);
+  g.stroke();
+  if (k > 0 && k < values.length) {
+    const boundary = padding + k * step;
+    g.setLineDash([6, 5]);
+    g.beginPath();
+    g.moveTo(boundary, baseline);
+    g.lineTo(boundary, padding);
+    g.stroke();
+  }
+}
+
 function plot(canvas, result, mode) {
   const isCurve = mode === 'mse' || mode === 'count';
   const {width, height, ks, channel} = result;
@@ -197,8 +245,10 @@ function plot(canvas, result, mode) {
   const extent = bottom - top;
   g.clearRect(0, 0, w, h);
   g.font = '12px system-ui';
-  g.fillStyle = '#68756e';
-  g.strokeStyle = '#d7ded7';
+  const axisColor = '#615b6d';
+  const seriesColor = '#6745a9';
+  g.fillStyle = axisColor;
+  g.strokeStyle = '#ded7e9';
   for (let i = 0; i <= 4; i++) {
     const y = bottom - i / 4 * extent;
     g.beginPath();
@@ -224,20 +274,20 @@ function plot(canvas, result, mode) {
     g.stroke();
   }
   if (clean) draw(clean, '#b17d49');
-  draw(spectrum, '#267861');
+  draw(spectrum, seriesColor);
   if (k > 0 || isCurve) {
     const position = x(isCurve ? k : k - 1);
     g.setLineDash([4, 4]);
-    g.strokeStyle = '#267861';
+    g.strokeStyle = seriesColor;
     g.beginPath();
     g.moveTo(position, bottom);
     g.lineTo(position, top);
     g.stroke();
     g.setLineDash([]);
-    g.fillStyle = '#267861';
+    g.fillStyle = seriesColor;
     g.fillText('k = ' + k, Math.min(right - 45, position + 6), top + 10);
   }
-  g.fillStyle = '#68756e';
+  g.fillStyle = axisColor;
   g.fillText(isCurve ? '0' : '1', left, h - 8);
   g.fillText(isCurve ? 'Hạng k' : 'Chỉ số i', (left + right) / 2 - 23, h - 8);
   g.textAlign = 'right';
@@ -256,13 +306,17 @@ function mount(root, kind) {
   const slider = (id, min, max, value) =>
     `<div class="image-slider"><input data-input="${id}" type="range" min="${min}" max="${max}" value="${value}">
        <output data-value="${id}">${value}</output></div>`;
-  root.innerHTML = `<div class="lab-grid image-lab">
+  const rankFields = `${field('Cách chọn', select('rule', [['rank', 'Theo hạng k'], ['energy', 'Theo % năng lượng'], ...(denoise ? [['sigma', 'Theo ngưỡng σ']] : [])]))}
+      <div data-rule="rank">${compression ? '' : field('Hạng k', slider('rank', 0, 100, background ? 1 : 12))}
+      ${field('Nhập k', '<input data-input="rankNumber" type="number" min="0" max="100" value="' + (background ? 1 : 12) + '">')}</div>
+      <div data-rule="energy" hidden>${field('Năng lượng giữ lại (%)', slider('energy', 0, 100, 95))}</div>`;
+  root.innerHTML = `<div class="lab-grid image-lab ${compression ? 'image-compression' : ''}">
     <aside class="panel controls image-controls" aria-label="Điều khiển thí nghiệm">
-      <h3 class="image-control-title">Thiết lập thí nghiệm</h3>
+      <h3 class="image-control-title">${compression ? 'Nguồn ảnh' : 'Thiết lập thí nghiệm'}</h3>
       ${background ? field('Phương pháp', select('method', [['single', 'Một ảnh'], ['sequence', 'Chuỗi cùng cảnh']])) : ''}
       ${field('Ảnh mẫu', select('sample', background
         ? [['plain', 'Nền đơn giản'], ['texture', 'Cảnh nhiều chi tiết'], ['rectangle', 'Phản ví dụ hạng 1']]
-        : [...(compression ? [['cameraman', 'Người quay phim']] : []), ['texture', 'Phong cảnh và chữ'], ['plain', 'Phong cảnh đơn giản']]))}
+        : [...(compression ? [['cameraman', 'Người quay phim'], ...Object.entries(catSamples).map(([id, sample]) => [id, sample.label])] : []), ['texture', 'Phong cảnh và chữ'], ['plain', 'Phong cảnh đơn giản']]))}
       ${field(background ? 'Tải ảnh hoặc chuỗi ảnh' : 'Tải ảnh của bạn', '<input data-input="files" type="file" accept="image/*">')}
       ${acceptsClipboard ? `<div>
         <button type="button" data-action="paste-image">Dán ảnh từ clipboard</button>
@@ -277,11 +331,7 @@ function mount(root, kind) {
         ${field('Độ nhiễu', slider('amount', 0, 65, 24))}
         ${field('Seed', '<input data-input="seed" type="number" min="0" max="4294967295" value="2026">')}
         </div>` : ''}
-      <h4>Giữ thành phần</h4>
-      ${field('Cách chọn', select('rule', [['rank', 'Theo hạng k'], ['energy', 'Theo % năng lượng'], ...(denoise ? [['sigma', 'Theo ngưỡng σ']] : [])]))}
-      <div data-rule="rank">${field('Hạng k', slider('rank', 0, 100, background ? 1 : 12))}
-      ${field('Nhập k', '<input data-input="rankNumber" type="number" min="0" max="100" value="' + (background ? 1 : 12) + '">')}</div>
-      <div data-rule="energy" hidden>${field('Năng lượng giữ lại (%)', slider('energy', 0, 100, 95))}</div>
+      ${compression ? '' : `<h4>Giữ thành phần</h4>${rankFields}`}
       ${denoise ? `<div data-rule="sigma" hidden>${field('Giữ σ lớn hơn ngưỡng', slider('sigma', 0, 100, 20))}</div>` : ''}
       ${background ? `${field('Ngưỡng mask τ (mức sáng)', slider('threshold', 0, 255, 28))}
         <div data-sequence hidden>
@@ -307,17 +357,68 @@ function mount(root, kind) {
         ${compression ? `<details class="image-comparison detail-only"><summary>So sánh trên cùng một ảnh</summary>
           <div class="image-wipe"><canvas data-wipe="original"></canvas><canvas data-wipe="fit"></canvas></div>
           ${field('Kéo đường chia ảnh', slider('wipe', 0, 100, 50))}</details>` : ''}
+        ${compression ? '<p class="image-residual-note muted" data-text="residualHint">Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.</p>' : ''}
         <label class="image-check detail-only"><input type="checkbox" data-input="signed"> Phần dư có dấu <span class="muted">(xám là 0)</span></label>
         <div class="metrics image-metrics" data-area="metrics"></div>
         ${denoise ? '<div class="image-rank-comparison detail-only" data-area="comparison" hidden></div>' : ''}
       </section>
-      <section class="panel image-plot-panel">
-        <div class="section-head image-panel-head"><div><h2>Phổ giá trị kỳ dị</h2><p class="muted" data-text="plotLegend">Màu xanh là ảnh đầu vào</p></div>
-          <div class="image-plot-controls">${select('plot', [['spectrum', 'Giá trị σ'], ['energy', 'Năng lượng tích lũy'],
-          ...(compression ? [['mse', 'MSE theo k'], ['count', 'Số hệ số theo k']] : [])])}
-          <span data-color-control hidden>${select('channel', [['0', 'Kênh R'], ['1', 'Kênh G'], ['2', 'Kênh B']])}</span></div></div>
+      <section class="panel image-plot-panel ${compression ? 'image-spectrum' : ''}" aria-label="Phổ giá trị kỳ dị">
+        ${compression ? `<div class="image-spectrum-rank">
+          <label for="compression-rank">Hạng <i>k</i></label>
+          <output data-value="rank" for="compression-rank">12 / —</output>
+          <input id="compression-rank" data-input="rank" type="range" min="0" max="100" value="12" disabled aria-keyshortcuts="ArrowLeft ArrowRight">
+        </div>
+        <div class="image-rank-actions">
+          <span aria-label="Mũi tên trái giảm, mũi tên phải tăng hạng k"><kbd>←</kbd> <kbd>→</kbd> ±1</span>
+        </div>` : ''}
+        <h2 class="image-plot-title" data-text="plotTitle">Giá trị kỳ dị</h2>
         <canvas data-chart role="img" aria-label="Biểu đồ phổ giá trị kỳ dị"></canvas>
+        ${compression ? `<div data-area="spectrum-legend" hidden>
+          <div class="image-spectrum-axis" aria-hidden="true"><span>1</span><span data-text="lastIndex"></span></div>
+          <div class="image-spectrum-legend">
+            <span class="image-spectrum-retained" data-text="retained"></span>
+            <span class="image-spectrum-discarded" data-text="discarded"></span>
+          </div>
+        </div>
+        <div class="image-spectrum-summary">
+          <math display="block">
+            <msub><mi>A</mi><mn data-text="formulaRank">12</mn></msub><mo>=</mo>
+            <munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn data-text="formulaLimit">12</mn></munderover>
+            <msub><mi>σ</mi><mi>i</mi></msub><msub><mi>u</mi><mi>i</mi></msub>
+            <msubsup><mi>v</mi><mi>i</mi><mi>T</mi></msubsup>
+          </math>
+          <div class="image-spectrum-energy">
+            <label for="compression-energy-meter">Năng lượng giữ lại</label>
+            <strong data-text="spectrumEnergy">—</strong>
+            <progress id="compression-energy-meter" max="1"></progress>
+          </div>
+        </div>` : ''}
+        ${compression ? '<details class="image-plot-options detail-only"><summary>Tùy chọn biểu đồ và hạng</summary>' : ''}
+        <div class="image-plot-controls">
+          ${select('plot', [['spectrum', 'Giá trị σ'], ['energy', 'Năng lượng tích lũy'],
+          ...(compression ? [['mse', 'MSE theo k'], ['count', 'Số hệ số theo k']] : [])])}
+          <span data-color-control hidden>${select('channel', [['0', 'Kênh R'], ['1', 'Kênh G'], ['2', 'Kênh B']])}</span>
+        </div>
+        ${compression ? `${rankFields}</details>` : ''}
+        <p class="muted image-plot-note" data-text="plotLegend">Đang chờ dữ liệu ảnh…</p>
       </section>
+      ${compression ? `<section class="panel image-components" aria-labelledby="image-components-title">
+        <h2 id="image-components-title">Khám phá thành phần hạng 1</h2>
+        <div class="image-component-toolbar">
+          <span data-text="componentRange">Đang chờ dữ liệu ảnh…</span>
+          <div class="actions">
+            <button type="button" data-action="components-prev" aria-label="Nhóm thành phần trước" disabled>Trước</button>
+            <button type="button" data-action="components-next" aria-label="Nhóm thành phần kế tiếp" disabled>Sau</button>
+          </div>
+        </div>
+        <ol class="image-component-list" data-area="components"></ol>
+        <div class="image-component-legend">
+          <span><i class="image-component-negative" aria-hidden="true"></i>Âm</span>
+          <span><i class="image-component-zero" aria-hidden="true"></i>0</span>
+          <span><i class="image-component-positive" aria-hidden="true"></i>Dương</span>
+        </div>
+        <p class="image-component-note">Mỗi ô dùng thang màu riêng để hiện rõ cấu trúc của thành phần.</p>
+      </section>` : ''}
       <section class="panel image-inspector detail-only">
         <h2>Công thức và ma trận</h2>
         <div class="formula" data-text="formula">${config.formula}</div>
@@ -338,7 +439,12 @@ function mount(root, kind) {
   const value = id => Number(input(id)?.value || 0);
   const setReadout = id => {
     const output = query(`[data-value="${id}"]`);
-    if (output) output.value = input(id).value;
+    if (output) {
+      const control = input(id);
+      output.value = compression && id === 'rank'
+        ? `${control.value} / ${lastResult ? lastResult.maxRank : '—'}`
+        : control.value;
+    }
   };
   let worker;
   let frameData = [];
@@ -352,6 +458,7 @@ function mount(root, kind) {
   let disposed = false;
   let lastResult;
   let factorTime = 0;
+  let componentStart = 0;
   const defaults = Array.from(root.querySelectorAll('[data-input]'), control => ({
     control, value: control.value, checked: control.checked, max: control.getAttribute('max'),
   }));
@@ -375,15 +482,61 @@ function mount(root, kind) {
     for (const id of imageLabels) setReadout(id);
   }
 
+  function setCompressionRank(requested) {
+    const rank = input('rank');
+    const k = Math.max(0, Math.min(Number(rank.max), Math.round(requested)));
+    input('rule').value = 'rank';
+    rank.value = k;
+    input('rankNumber').value = k;
+    componentStart = 4 * Math.floor(Math.max(0, k - 1) / 4);
+    synchronize();
+    requestRender();
+  }
+
+  function onRankKey(event) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || input('rank').disabled) return;
+    const target = event.target;
+    if (target !== input('rank') && (target.isContentEditable || target.closest?.('input, select, textarea, [role="slider"]'))) return;
+    event.preventDefault();
+    setCompressionRank(value('rank') + (event.key === 'ArrowRight' ? 1 : -1));
+  }
+
+  function drawComponents(result) {
+    const {first, width, height, items} = result.components;
+    const k = result.ks[result.channel];
+    const channelLabel = input('color').value === 'rgb' ? ` · Kênh ${'RGB'[result.channel]}` : '';
+    componentStart = first;
+    label('componentRange', `Thành phần ${first + 1}–${first + items.length} / ${result.maxRank}${channelLabel}`);
+    query('[data-action="components-prev"]').disabled = first === 0;
+    query('[data-action="components-next"]').disabled = first + items.length >= result.maxRank;
+
+    const list = query('[data-area="components"]');
+    list.innerHTML = items.map(({index}) => {
+      const i = index + 1;
+      return `<li data-included="${i <= k}">
+        <canvas role="img" aria-label="Thành phần hạng 1 số ${i}"></canvas>
+        <div class="image-component-term">σ<sub>${i}</sub>u<sub>${i}</sub>v<sub>${i}</sub><sup>T</sup></div>
+        <span class="image-component-status">${i <= k ? 'Đã cộng' : 'Chưa cộng'}</span>
+      </li>`;
+    }).join('');
+    list.querySelectorAll('canvas').forEach((canvas, i) => put(canvas, items[i].pixels, width, height));
+  }
+
   function prepare() {
     if (!frameData.length || disposed || sourceLoading) return;
+    if (compression) {
+      input('rank').disabled = true;
+      query('[data-action="components-prev"]').disabled = true;
+      query('[data-action="components-next"]').disabled = true;
+    }
     if (worker) worker.terminate();
     prepared = false;
     pending = false;
     if (queued) cancelAnimationFrame(queued);
     queued = 0;
     const current = ++modelVersion;
-    worker = new Worker(new URL('./images-worker.mjs', import.meta.url), {type: 'module'});
+    worker = new Worker(new URL('./images-worker.mjs?v=2', import.meta.url), {type: 'module'});
     const sequence = background && input('method').value === 'sequence';
     const frames = sequence ? frameData.slice(0, value('frames')) : frameData;
     label('status', 'Đang tính SVD…');
@@ -423,6 +576,7 @@ function mount(root, kind) {
       queued = 0;
       pending = true;
       worker.postMessage({action: 'render', id: latestRender, parameters: {
+        componentStart: compression ? componentStart : undefined,
         rank: value('rank'), energy: value('energy'), sigma: value('sigma'), rule: input('rule').value,
         threshold: value('threshold'), frame: Math.max(0, value('frame') - 1),
         channel: value('channel'), signed: input('signed').checked,
@@ -439,6 +593,11 @@ function mount(root, kind) {
   function present(result, renderTime) {
     lastResult = result;
     const {width, height, panes} = result;
+    if (compression) {
+      label('residualHint', input('signed').checked
+        ? 'Xám là 0. Sáng hơn là sai khác dương, tối hơn là sai khác âm. Mức sai khác hiển thị đã được khuếch đại.'
+        : 'Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.');
+    }
     for (const figure of root.querySelectorAll('[data-pane]')) {
       const pixels = panes[figure.dataset.pane];
       figure.hidden = !pixels;
@@ -450,6 +609,19 @@ function mount(root, kind) {
     }
     input('rank').max = input('rankNumber').max = result.maxRank;
     if (value('rank') > result.maxRank) input('rank').value = input('rankNumber').value = result.maxRank;
+    if (compression) {
+      input('rank').disabled = false;
+      if (input('rule').value === 'energy') {
+        input('rank').value = input('rankNumber').value = result.ks[result.channel];
+      }
+      const kept = result.ks[result.channel];
+      label('formulaRank', kept);
+      label('formulaLimit', kept);
+      label('spectrumEnergy', result.energy === null ? '—' : number.format(result.energy * 100) + '%');
+      const progress = query('#compression-energy-meter');
+      progress.value = result.energy ?? 0;
+      progress.setAttribute('aria-valuetext', result.energy === null ? 'Không xác định' : number.format(result.energy * 100) + '%');
+    }
     if (denoise) input('sigma').max = Math.ceil(result.sigmaMax || 1);
     if (background) {
       input('frame').max = result.frames;
@@ -459,11 +631,11 @@ function mount(root, kind) {
     label('status', `SVD ${number.format(factorTime)} ms · Dựng ${number.format(renderTime)} ms`);
     query('[data-action="download"]').disabled = false;
     const format = v => v === Infinity ? '+∞' : number.format(v);
-    const metrics = [
+    const metrics = [['‖R‖F ' + (result.frames > 1 ? 'cả chuỗi' : 'trước lượng tử hóa'), format(result.frobeniusError)]];
+    if (!compression) metrics.unshift(
       ['Hạng giữ lại', result.ks.join(' / ')],
       ['Năng lượng giữ lại', result.energy === null ? '—' : number.format(100 * result.energy) + '%'],
-      ['‖R‖F ' + (result.frames > 1 ? 'cả chuỗi' : 'trước lượng tử hóa'), format(result.frobeniusError)],
-    ];
+    );
     if (compression) metrics.push(['Hệ số SVD / pixel-kênh', `${format(result.savedCount)} / ${format(result.originalCount)}`],
       ['Mức giảm hệ số', format(100 * (1 - result.savedCount / result.originalCount)) + '%'],
       ['Hệ số nén', result.savedCount ? format(result.originalCount / result.savedCount) + '×' : '—']);
@@ -481,6 +653,7 @@ function mount(root, kind) {
         result.comparison.map(({k, psnr}) => `<button type="button" data-use-rank="${k}">k = ${k} · ${format(psnr)} dB</button>`).join('') + '</div>' : '';
     }
     drawPlot(result);
+    if (compression && result.components) drawComponents(result);
     const m = result.matrix;
     input('row').max = m.rows;
     input('col').max = m.cols;
@@ -494,20 +667,49 @@ function mount(root, kind) {
 
   function drawPlot(result) {
     const mode = input('plot').value;
+    const canvas = query('[data-chart]');
+    const bars = compression && mode === 'spectrum';
+    label('plotTitle', {
+      spectrum: 'Giá trị kỳ dị', energy: 'Năng lượng tích lũy', mse: 'MSE theo k', count: 'Số hệ số theo k',
+    }[mode]);
+    if (compression) query('[data-area="spectrum-legend"]').hidden = !bars;
+    if (bars) {
+      const kept = result.ks[result.channel];
+      const removed = result.spectrum.length - kept;
+      const visible = result.spectrum.subarray(0, Math.max(30, kept + 8));
+      label('lastIndex', visible.length);
+      label('plotLegend', visible.length < result.spectrum.length
+        ? `Hiện ${visible.length} giá trị đầu trong tổng số ${result.spectrum.length}.` : '');
+      label('retained', `Giữ lại (${kept})`);
+      label('discarded', `Loại bỏ (${removed})`);
+      canvas.setAttribute('aria-label', `Giá trị kỳ dị theo thứ tự giảm dần. Giữ lại ${kept}, loại bỏ ${removed}.`);
+      plotCompressionSpectrum(canvas, visible, kept);
+      return;
+    }
+    canvas.setAttribute('aria-label', input('plot').selectedOptions[0].textContent);
     const description = mode === 'mse' ? 'Sai số trung bình theo mọi pixel và kênh, trước lượng tử hóa'
       : mode === 'count' ? 'Số hệ số lưu theo k trên tất cả các kênh'
       : result.cleanSpectrum ? 'Xanh · ảnh nhiễu   Nâu · ảnh sạch'
       : 'Hạng số của kênh đang xem · ' + result.rank;
     label('plotLegend', description);
-    plot(query('[data-chart]'), result, mode);
+    plot(canvas, result, mode);
   }
 
   async function chooseSource(files = [], sourceLabel) {
     const version = ++sourceVersion;
+    if (compression) {
+      componentStart = 0;
+      input('rank').disabled = true;
+      query('[data-action="components-prev"]').disabled = true;
+      query('[data-action="components-next"]').disabled = true;
+      query('[data-area="components"]').replaceChildren();
+      label('componentRange', 'Đang chờ dữ liệu ảnh…');
+    }
     if (acceptsClipboard) label('clipboard', 'Bạn cũng có thể nhấn Ctrl+V trong tab này.');
     sourceLoading = true;
     const sequence = background && input('method').value === 'sequence';
     const preset = input('sample').value;
+    const cat = compression ? catSamples[preset] : undefined;
     ++modelVersion;
     worker?.terminate();
     prepared = false;
@@ -530,6 +732,7 @@ function mount(root, kind) {
         }
       } else if (sequence) frames = sequenceSample(preset);
       else if (preset === 'cameraman') frames = [await cameramanFrame()];
+      else if (cat) frames = [await catFrame(preset)];
       else frames = [createFrame(160, 112, (g, w, h) => background
         ? stillBackground(g, w, h, preset) : landscape(g, w, h, preset === 'texture'))];
       if (version !== sourceVersion || disposed) return;
@@ -541,7 +744,7 @@ function mount(root, kind) {
         input('frame').max = frames.length;
         input('frame').value = Math.min(7, frames.length);
       }
-      const sampleLabel = preset === 'cameraman' ? 'Người quay phim' : 'Mẫu dựng tại máy';
+      const sampleLabel = cat?.label ?? (preset === 'cameraman' ? 'Người quay phim' : 'Mẫu dựng tại máy');
       label('source', (sourceLabel ?? (files.length ? (sequence ? files.length + ' ảnh tải lên' : files[0].name) : sampleLabel)) +
         ` · ${frames[0].width} × ${frames[0].height}`);
       synchronize();
@@ -550,7 +753,7 @@ function mount(root, kind) {
       if (version !== sourceVersion || disposed) return;
       sourceLoading = false;
       const description = error.message;
-      if (!files.length && preset === 'cameraman') input('sample').value = 'texture';
+      if (!files.length && (preset === 'cameraman' || cat)) input('sample').value = 'texture';
       else if (!files.length) {
         label('status', description);
         return;
@@ -615,7 +818,15 @@ function mount(root, kind) {
   function changed(event) {
     const id = event.target.dataset.input;
     if (!id) return;
+    if (compression && ['rank', 'rankNumber'].includes(id)) {
+      if (event.target.value === '') return;
+      const requested = Number(event.target.value);
+      setCompressionRank(requested);
+      return;
+    }
     if (id === 'sample' || id === 'method') {
+      const cat = compression && catSamples[input('sample').value];
+      if (cat) input('color').value = cat.color;
       clearPrepare();
       input('files').value = '';
       synchronize();
@@ -662,6 +873,12 @@ function mount(root, kind) {
     }
     const actionButton = event.target.closest('[data-action]');
     const action = actionButton?.dataset.action;
+    if (action === 'components-prev' || action === 'components-next') {
+      componentStart += action === 'components-prev' ? -4 : 4;
+      actionButton.disabled = true;
+      requestRender();
+      return;
+    }
     if (action === 'paste-image') {
       void readClipboard(actionButton);
       return;
@@ -699,11 +916,13 @@ function mount(root, kind) {
     root.removeEventListener('change', onChange);
     root.removeEventListener('click', click);
     if (acceptsClipboard) document.removeEventListener('paste', onPaste);
+    if (compression) document.removeEventListener('keydown', onRankKey);
   }
   root.addEventListener('input', onInput);
   root.addEventListener('change', onChange);
   root.addEventListener('click', click);
   if (acceptsClipboard) document.addEventListener('paste', onPaste);
+  if (compression) document.addEventListener('keydown', onRankKey);
   synchronize();
   chooseSource();
   return cleanup;

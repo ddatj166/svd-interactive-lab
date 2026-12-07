@@ -1,0 +1,106 @@
+.webcam-model details {
+  border-top: 1px solid #dce2eb;
+  padding: .7rem 0;
+}
+.webcam-model summary {
+  color: #48336f;
+  cursor: pointer;
+  font-weight: 700;
+}
+.webcam-model p {
+  margin: .55rem 0;
+}
+.webcam-model .webcam-model-note {
+  color: #435368;
+  font-size: .86rem;
+}
+.webcam-model fieldset {
+  border: 0;
+  margin: .65rem 0 .35rem;
+  padding: 0;
+}
+.webcam-model fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-right: 1rem;
+}
+.webcam-model-factor-grid, .webcam-model-visuals, .webcam-model-geo-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+}
+.webcam-model-factor-grid section {
+  overflow: auto;
+}
+.webcam-model-factor-grid h4 {
+  margin: .2rem 0;
+}
+.webcam-model-factor-grid table {
+  font-variant-numeric: tabular-nums;
+}
+.webcam-model figure {
+  margin: .4rem 0;
+}
+.webcam-model figcaption {
+  color: #435368;
+  font-size: .85rem;
+  margin-top: .25rem;
+}
+.webcam-model canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #f5f6fa;
+  border: 1px solid #dce2eb;
+  border-radius: .45rem;
+}
+.webcam-model-visuals canvas,
+.webcam-model-preview canvas {
+  aspect-ratio: 4 / 3;
+}
+.webcam-model-preview {
+  max-width: 22rem;
+}
+.webcam-model[data-mirrored] canvas[data-model-mirror] {
+  transform: scaleX(-1);
+}
+.webcam-model-note i {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  margin-inline: .3rem .15rem;
+  border: 1px solid #9ba4b1;
+  border-radius: .15rem;
+}
+.webcam-model-negative { background: #2361a7; }
+.webcam-model-neutral { background: #f5f5f9; }
+.webcam-model-positive { background: #b23f4d; }
+.webcam-model-playback {
+  margin: .55rem 0;
+}
+.webcam-model-playback output, [data-model-geo-values] {
+  color: #47336e;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.webcam-model [data-model-history] { margin-top: .45rem; }
+.webcam-model [data-model-geometry] {
+  max-width: 37rem;
+  touch-action: none;
+  cursor: crosshair;
+}
+.webcam-model-geo-controls {
+  max-width: 37rem;
+  margin: .5rem 0;
+}
+.webcam-model-geo-controls label {
+  display: grid;
+  gap: .3rem;
+  font-size: .87rem;
+}
+@media (max-width: 480px) {
+  .webcam-model-factor-grid, .webcam-model-geo-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

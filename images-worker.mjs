@@ -65,6 +65,42 @@ function approximateFrame(f, k, frame) {
   return result;
 }
 
+function componentValue(f, index, row, col) {
+  return f.s[index] * f.U[row * f.p + index] * f.Vt[index * f.cols + col];
+}
+
+function componentPreviews(f, first) {
+  const scale = Math.min(1, 48 / Math.max(f.rows, f.cols));
+  const width = Math.max(1, Math.round(f.cols * scale));
+  const height = Math.max(1, Math.round(f.rows * scale));
+  const items = [];
+  for (let index = first; index < Math.min(f.p, first + 4); index++) {
+    const values = new Float64Array(width * height);
+    let max = 0;
+    for (let y = 0; y < height; y++) {
+      const row = Math.floor((y + 0.5) * f.rows / height);
+      for (let x = 0; x < width; x++) {
+        const col = Math.floor((x + 0.5) * f.cols / width);
+        const value = componentValue(f, index, row, col);
+        values[y * width + x] = value;
+        max = Math.max(max, Math.abs(value));
+      }
+    }
+    const pixels = new Uint8ClampedArray(values.length * 4);
+    const neutral = [47, 51, 58];
+    const negative = [105, 170, 246];
+    const positive = [251, 163, 99];
+    for (let i = 0; i < values.length; i++) {
+      const end = values[i] < 0 ? negative : positive;
+      const amount = max ? Math.abs(values[i]) / max : 0;
+      for (let c = 0; c < 3; c++) pixels[4 * i + c] = neutral[c] + (end[c] - neutral[c]) * amount;
+      pixels[4 * i + 3] = 255;
+    }
+    items.push({index, pixels});
+  }
+  return {first, width, height, items};
+}
+
 function matrixWindow(f, matrix, k, type, row, col) {
   let rows = f.rows;
   let cols = f.cols;
@@ -83,7 +119,7 @@ function matrixWindow(f, matrix, k, type, row, col) {
     at = (i, j) => {
       let value = 0;
       const selected = Math.max(0, Math.min(f.p - 1, k - 1));
-      if (type === 'component') return f.s[selected] * f.U[i * f.p + selected] * f.Vt[selected * f.cols + j];
+      if (type === 'component') return componentValue(f, selected, i, j);
       for (let p = 0; p < k; p++) value += f.s[p] * f.U[i * f.p + p] * f.Vt[p * f.cols + j];
       return type === 'residual' ? matrix[i * f.cols + j] - value : value;
     };
@@ -233,6 +269,9 @@ export function renderImages(model, parameters) {
     width, height, panes, ks, channel, maxRank: f.p, frames: frames.length,
     rank: f.rank, shape: [f.rows, f.cols], spectrum: f.s,
     cleanSpectrum: cleanSpectra?.[channel],
+    components: kind === 'compression' && Number.isInteger(parameters.componentStart)
+      ? componentPreviews(f, Math.max(0, Math.min(parameters.componentStart, 4 * Math.floor((f.p - 1) / 4))))
+      : undefined,
     curve, sigmaMax: Math.max(...factors.map(factor => factor.s[0] || 0)),
     frobeniusError: Math.sqrt(energy.discarded),
     energy: energy.fraction, metricBefore, metricAfter, comparison,

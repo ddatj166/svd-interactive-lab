@@ -20,7 +20,7 @@ Python 3 chỉ phục vụ các tệp tĩnh. Web không cần cài NumPy, Node, 
 
 **Video mẫu** trong tab Webcam dùng cùng phép học cơ sở, chiếu và tạo mặt nạ như camera. Sau đoạn nền trống, vật đi ngang có một miếng màu vàng gần mức xám của tường. Quan sát mặt nạ ở giữa khung khi vật đi qua, rồi đổi chế độ để xem lại từ đầu. Video mẫu dùng được khi thiết bị không cấp quyền camera.
 
-**Trình chiếu** mở kịch bản 3 bước và mục tiêu thời gian từng tab. **Khám phá** đưa trở lại các tham số và phép tính trung gian. Chế độ **Toàn màn hình** phụ thuộc trình duyệt. Phần tách nền dùng được trong báo cáo tại [Bao-cao-tach-nen-webcam-SVD.md](Bao-cao-tach-nen-webcam-SVD.md).
+**Trình chiếu** mở kịch bản 2 bước gồm Nén ảnh và Webcam. **Khám phá** đưa trở lại các tham số và phép tính trung gian. Chế độ **Toàn màn hình** phụ thuộc trình duyệt. Phần tách nền dùng được trong báo cáo tại [Bao-cao-tach-nen-webcam-SVD.md](Bao-cao-tach-nen-webcam-SVD.md).
 
 ## Thuật toán
 
@@ -47,7 +47,7 @@ Tài liệu tham chiếu là Section 4.5.2, ví dụ ma trận 3 × 2 (trang 163
 - `node --test` trong thư mục dự án để chạy kiểm thử số và pipeline nếu có Node 22+.
 - `node tools/benchmark.mjs 5 ./bench-data` để đo SVD/dựng ảnh/chiếu nền. Dữ liệu mỗi đầu vào được ghi vào thư mục chỉ định cho lần so sánh tiếp theo.
 - `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 tools/benchmark_numpy.py ./bench-data 5` để đối chiếu cùng đầu vào nếu môi trường kiểm thử có NumPy.
-- Bài kiểm tra trực tiếp đề xuất trước buổi trình bày là mở localhost bằng máy chiếu, bật và dừng webcam thật, thử khi ngắt Internet và chạy hết kịch bản 5 phút.
+- Bài kiểm tra trực tiếp đề xuất trước buổi trình bày là mở localhost bằng máy chiếu, bật và dừng webcam thật, thử khi ngắt Internet và chạy hết kịch bản trình chiếu.
 
 ### Số đo trên Intel i7-1165G7
 

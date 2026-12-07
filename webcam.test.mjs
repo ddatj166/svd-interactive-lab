@@ -32,6 +32,44 @@ test('fixed background has rank one and a known residual yields an exact mask', 
   assert.throws(() => separateBackground(model, Float64Array.of(1), 1, 20), /độ phân giải/);
 });
 
+test('direct SVD models learned brightness variation while the fixed mean remains unchanged', () => {
+  const model = learnBackground([Float64Array.of(40, 60), Float64Array.of(80, 120)], 2);
+  assert.deepEqual([...model.reference], [60, 90]);
+  assert.equal(model.rows, 2);
+  assert.equal(model.cols, 2);
+  assert.equal(model.rank, 1);
+  const frame = Float64Array.of(80, 120);
+  const result = separateBackground(model, frame, 1, 15, false, undefined, { ranks: [0, 1, 99], previewRank: 0 });
+  assert.deepEqual([...result.analysisFrame], [80, 120]);
+  assert.deepEqual([...result.meanResidual], [20, 30]);
+  assert.deepEqual([...result.meanMask], [255, 255]);
+  assert.deepEqual(result.metrics.mean, { mae: 25, rmse: Math.sqrt(650), foregroundPixels: 2 });
+  assert.deepEqual([...result.mask], [0, 0]);
+  assert.ok(result.metrics.svd.rmse < 1e-10);
+  assert.ok(Math.abs(Math.abs(result.coefficients[0]) - Math.hypot(80, 120)) < 1e-10);
+  assert.deepEqual(result.rankViews.map(({ rank }) => rank), [0, 1]);
+  assert.deepEqual([...result.rankViews[0].estimate], [0, 0]);
+  assert.deepEqual([...result.rankViews[0].mask], [255, 255]);
+  assert.deepEqual(result.previewEstimate, result.rankViews[0].estimate);
+});
+
+test('prefix rank projections retain orthogonality and rebuild stored coordinates', () => {
+  const model = learnBackground([Float64Array.of(2, 0, 0), Float64Array.of(0, 3, 0)], 3);
+  const frame = Float64Array.of(4, 5, 8);
+  const result = separateBackground(model, frame, 2, 6, false, undefined, { ranks: [1, 2], previewRank: 1 });
+  const vectors = Array.from({ length: 2 }, (_, column) => Array.from({ length: 3 }, (_, row) => model.U[row * model.p + column]));
+  const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+  assert.ok(Math.abs(dot(vectors[0], vectors[1])) < 1e-10);
+  assert.deepEqual(vectors.map((u) => dot(u, u)), [1, 1]);
+  assert.deepEqual([...result.coefficients], vectors.map((u) => dot(u, frame)));
+  assert.deepEqual([...result.estimateRaw], [4, 5, 0]);
+  assert.deepEqual([...result.residual], [0, 0, 8]);
+  assert.deepEqual(vectors.map((u) => dot(u, result.residual)), [0, 0]);
+  assert.deepEqual([...result.mask], [0, 0, 255]);
+  assert.deepEqual([...result.previewEstimate], [0, 5, 0]);
+  assert.deepEqual(result.previewEstimate, result.rankViews[0].estimate);
+});
+
 test('RGB detects a chromatic change that preserves luminance', () => {
   const rgbFrames = [rgbBase, rgbBase];
   const model = learnBackground(rgbFrames, 2, 3);
@@ -68,6 +106,9 @@ test('stabilization keeps the same captured background as a person enters and ex
   assert.ok(separateBackground(model, left, 1, 18).foregroundPixels > 1000);
   assert.equal(during.foregroundPixels, 70 * 70);
   assert.equal(after.foregroundPixels, 0);
+  assert.ok(after.metrics.mean.rmse < 1e-8);
+  assert.equal(during.metrics.mean.foregroundPixels, 70 * 70);
+  assert.ok(after.analysisFrame.every((value, index) => Math.abs(value - reference[index]) < 1e-8));
   for (const [result, input] of [[before, reference], [during, entered], [after, left]]) {
     assert.equal(result.lighting.confident, true);
     assert.deepEqual(result.estimate, Uint8ClampedArray.from(reference));
@@ -133,13 +174,25 @@ test('webcam Worker learns and returns frame results across transferable buffers
     assert.equal(learned.spectrum[1], 0);
     assert.equal(learned.modes.length, 1);
     assert.equal(learned.modes[0].length, base.length);
+    assert.equal(learned.rows, base.length);
+    assert.equal(learned.cols, frames.length);
+    assert.equal(learned.p, frames.length);
+    assert.equal(learned.Vt.length, learned.p * learned.cols);
+    assert.ok(learned.mean.every((value, index) => Math.abs(value - (4.3 / 3) * base[index]) < 1e-10));
+    const response = await request({ id: 7, kind: 'mode', index: 0 });
+    assert.equal(response.kind, 'mode');
+    assert.equal(response.index, 0);
+    assert.deepEqual(response.mode, learned.modes[0]);
 
     const frame = changed();
-    const result = await request({ id: 2, kind: 'separate', frame, rank: 1, threshold: 20 }, [frame.buffer]);
+    const result = await request({ id: 2, kind: 'separate', frame, rank: 1, threshold: 20, ranks: [0, 1], previewRank: 1 }, [frame.buffer]);
     assert.equal(frame.byteLength, 0);
     assert.equal(result.id, 2);
     checkSeparation(result);
     assert.deepEqual(result.frame, changed());
+    assert.deepEqual(result.frame, result.analysisFrame);
+    assert.deepEqual(result.rankViews[1].estimate, result.estimate);
+    assert.deepEqual(result.previewEstimate, result.estimate);
 
     worker.postMessage({ id: 3, kind: 'reset' });
     const missingBasis = await request({ id: 4, kind: 'separate', frame: base, rank: 1, threshold: 20 });

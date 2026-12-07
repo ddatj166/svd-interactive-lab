@@ -1,34 +1,181 @@
-.webcam-controls { align-self: start; }
-.webcam-controls .actions { flex-wrap: wrap; }
-.webcam-controls .actions > button { flex: 1 1 8rem; }
-.webcam-field { display: grid; gap: .35rem; margin-block: .8rem; }
-.webcam-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.webcam-field output { color: var(--accent, #356255); font-variant-numeric: tabular-nums; }
-.webcam-field select, .webcam-field input { width: 100%; max-width: 100%; }
-.webcam-media, .webcam-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-.webcam-media { position: relative; }
-.webcam-video-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.webcam-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: .9rem; }
-.webcam-figure { min-width: 0; margin: 0; }
-.webcam-figure figcaption { margin-block-end: .45rem; font-size: .86rem; font-weight: 650; }
-.webcam-figure canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: .65rem; background-color: #e6e5dd; }
-.webcam-lab[data-mirrored] .webcam-figure canvas { transform: scaleX(-1); }
-.webcam-figure canvas[data-transparent="true"] {
-  background: conic-gradient(#e9e7df 25%, #f8f7f2 0 50%, #e9e7df 0 75%, #f8f7f2 0) 0 0 / 20px 20px;
+.webcam-lab {
+  --web-input: #275f9d;
+  --web-model: #6444a2;
+  --web-estimate: #267654;
+  grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
 }
-.webcam-statusbar { display: flex; align-items: center; gap: .7rem; margin-block: 0 .9rem; min-height: 1.6rem; }
+.webcam-controls { align-self: start; }
+.webcam-controls h2, .webcam-stage > h2 { margin: 0 0 .35rem; font-size: 1.25rem; }
+.webcam-controls > p { margin: 0; font-size: .84rem; }
+.webcam-controls .actions > button { flex: 1 1 auto; }
+.webcam-controls .webcam-field { margin: 0; }
+.webcam-field { display: grid; gap: .35rem; margin-block: .55rem; }
+.webcam-field > span { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-weight: 650; }
+.webcam-field output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.webcam-field select, .webcam-field input { width: 100%; min-width: 0; }
+.webcam-controls .webcam-advanced { border-top: 1px solid var(--line); padding-top: .55rem; font-size: .85rem; }
+.webcam-controls .webcam-advanced .webcam-field { margin-block: .55rem; }
+.webcam-video-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.webcam-stage-nav, .webcam-rank-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.webcam-stage-nav button[aria-current="step"] { background: var(--accent-soft); color: var(--accent-dark); border-color: var(--accent); }
+.webcam-stage > p { margin: .3rem 0 .7rem; }
+.webcam-stage > [data-go] { margin-top: .85rem; }
+.webcam-capture-overview { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); align-items: center; gap: 1rem; margin: .85rem 0; }
+.webcam-capture-overview p { margin: .35rem 0; }
+.webcam-capture-overview progress { display: block; width: min(100%, 17rem); accent-color: var(--web-input); }
+.webcam-figure { min-width: 0; margin: 0; }
+.webcam-figure figcaption { margin-bottom: .35rem; color: var(--web-input); font-weight: 700; }
+.webcam-figure canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: .55rem; background: #e9edf3; }
+.webcam-lab[data-mirrored] canvas[data-input] { transform: scaleX(-1); }
+.webcam-statusbar { display: flex; align-items: center; gap: .55rem; min-height: 1.6rem; font-size: .85rem; }
 .webcam-statusbar::before { content: ''; width: .55rem; height: .55rem; border-radius: 50%; background: #78867d; flex: none; }
 .webcam-statusbar[data-state="working"]::before { background: #9a672c; }
 .webcam-statusbar[data-state="active"]::before { background: #328166; }
 .webcam-statusbar[data-state="error"]::before { background: #b5544a; }
-.webcam-spectrum { display: block; width: 100%; height: auto; aspect-ratio: 4 / 1; }
-.webcam-basis { display: grid; grid-template-columns: minmax(8rem, 13rem) 1fr; gap: .9rem; align-items: center; }
-.webcam-basis[hidden] { display: none; }
-.webcam-basis .webcam-field { max-width: 15rem; }
-.webcam-empty-note { font-size: .83rem; }
-.webcam-telemetry { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .55rem; margin-block: .8rem 0; }
-.webcam-telemetry strong { font-variant-numeric: tabular-nums; display: block; }
-.webcam-telemetry span { font-size: .8rem; }
-@media (max-width: 540px) {
-  .webcam-stages, .webcam-media, .webcam-basis { grid-template-columns: minmax(0, 1fr); }
+.webcam-spectrum { display: block; width: 100%; max-height: 10rem; margin: .3rem 0; }
+.webcam-rank-actions { margin: .75rem 0 .25rem; }
+.webcam-rank-actions button { min-height: 2rem; padding: .23rem .6rem; }
+.webcam-simulation-header, .webcam-simulation-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: center; gap: .5rem 1rem; }
+.webcam-simulation-inputs .webcam-field { margin: 0; font-size: .85rem; }
+.webcam-simulation-inputs input[type="color"] { height: 2rem; }
+.webcam-simulation p { margin: .3rem 0; }
+.webcam-simulation .formula { margin: .45rem 0 .75rem; }
+.webcam-analysis-note { margin: 0 0 .85rem; }
+.webcam-analysis-note p { margin: .45rem 0; font-size: .9rem; }
+.webcam-lab[data-guide-step] .webcam-stage-nav,
+.webcam-lab[data-guide-step] .webcam-stage > [data-go] { display: none; }
+.webcam-lab[data-guide-step="matrix"] .webcam-capture-overview,
+.webcam-lab[data-guide-step="projection"] .webcam-rank-actions { display: none; }
+@media (max-width: 760px) {
+  .lab-grid.webcam-lab { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .webcam-capture-overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+.webcam-lab[data-quick-mode] { grid-template-columns: minmax(0, 1fr); }
+.webcam-lab[data-quick-mode] .webcam-controls,
+.webcam-lab[data-quick-mode] [data-guide-host],
+.webcam-lab[data-quick-mode] .webcam-stage-nav,
+.webcam-lab[data-quick-mode] .webcam-stage,
+.webcam-lab[data-quick-mode] .webcam-simulation { display: none; }
+.webcam-quick { padding: clamp(.85rem, 2.5vw, 1.5rem); }
+.webcam-quick-steps { display: flex; flex-wrap: wrap; gap: .55rem; }
+.webcam-quick-steps button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border-color: var(--accent);
+}
+.webcam-quick .webcam-quick-explanation { margin: .7rem 0; max-width: 62ch; }
+.webcam-quick-toolbar { margin-bottom: .8rem; }
+.webcam-quick-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.webcam-quick-toolbar input { width: min(9rem, 100%); }
+.webcam-quick-toolbar .webcam-quick-samples input { width: 4.5rem; }
+.webcam-quick-frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.webcam-quick-frames figure > span { display: block; font-size: .85rem; margin-top: .35rem; }
+.webcam-quick-detail { margin: .6rem 0 0; font-size: .88rem; }
+.webcam-quick-frames canvas { max-height: 41vh; object-fit: contain; }
+.webcam-quick-frames [data-quick-cutout] {
+  background: conic-gradient(#e4e8ef 25%, #fff 0 50%, #e4e8ef 0 75%, #fff 0) 0 0 / 18px 18px;
+}
+.webcam-quick-frames figure:nth-child(2) figcaption { color: var(--web-estimate); }
+.webcam-lab[data-mirrored] .webcam-quick-frames canvas { transform: scaleX(-1); }
+@media (max-width: 580px) {
+  .webcam-quick-frames { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.webcam-quick-adjustments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .75rem;
+  margin-bottom: .9rem;
+}
+.webcam-quick-stabilize {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: .5rem;
+  font-size: .9rem;
+}
+.webcam-quick-stabilize input { accent-color: var(--accent); }
+@media (max-width: 580px) {
+  .webcam-quick-adjustments { grid-template-columns: minmax(0, 1fr); }
+}
+.webcam-quick-rank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .45rem .8rem;
+  align-items: center;
+  padding: .65rem .85rem .55rem;
+  border: 1px solid #ded3ee;
+  border-radius: .7rem;
+  background: #f9f6ff;
+}
+.webcam-quick-rank label { color: var(--accent-dark); font-weight: 700; }
+.webcam-quick-rank small { display: block; color: var(--muted); font-weight: 400; font-size: .78rem; }
+.webcam-quick-rank output {
+  padding: .18rem .65rem;
+  border-radius: .42rem;
+  background: #ede4fb;
+  color: var(--accent-dark);
+  font: 700 1rem/1.5 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.webcam-quick-rank input {
+  grid-column: 1 / -1;
+  appearance: none;
+  height: 1.2rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.webcam-quick-rank input:disabled { cursor: default; opacity: .55; }
+.webcam-quick-rank input::-webkit-slider-runnable-track {
+  height: .38rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, var(--accent) var(--rank-progress, 0%), #e0d5f0 var(--rank-progress, 0%));
+}
+.webcam-quick-rank input::-moz-range-track {
+  height: .38rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, var(--accent) var(--rank-progress, 0%), #e0d5f0 var(--rank-progress, 0%));
+}
+.webcam-quick-rank input::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -.31rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+}
+.webcam-quick-rank input::-moz-range-thumb {
+  width: .75rem;
+  height: .75rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.webcam-quick-chart {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: clamp(4.5rem, 10vw, 7rem);
+}
+.webcam-quick-rank .webcam-quick-chart-note { grid-column: 1 / -1; }
+.webcam-quick-frames canvas { max-height: 30vh; }
+.webcam-heat-key {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  float: right;
+  font-size: .72rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.webcam-heat-key span {
+  width: clamp(1.5rem, 8vw, 6rem);
+  height: .35rem;
+  background: linear-gradient(90deg, #1c275c, #365bab, #e7be2a, #f46e26, #d92735);
 }
