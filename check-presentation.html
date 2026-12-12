@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Khai báo tiếng Việt để trình đọc màn hình phát âm đúng. -->
+<html lang="vi">
+<head>
+  <!-- UTF-8 hiển thị dấu tiếng Việt và ký hiệu toán học. -->
+  <meta charset="utf-8">
+  <!-- Dùng chiều rộng thiết bị làm mốc cho bố cục co giãn. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Đặt màu thanh trình duyệt trên thiết bị hỗ trợ. -->
+  <meta name="theme-color" content="#f4f2f8">
+  <!-- Mô tả ngắn nội dung khi chia sẻ trang. -->
+  <meta name="description" content="Phòng thí nghiệm tương tác về phân rã giá trị kỳ dị và ứng dụng xử lý ảnh.">
+  <!-- Tiêu đề ban đầu, app.mjs sẽ bổ sung tên bước đang xem. -->
+  <title>SVD Interactive Lab</title>
+  <!-- Biểu tượng trống giúp tránh yêu cầu tới favicon.ico. -->
+  <link rel="icon" href="data:,">
+  <!-- Kiểu dùng chung cho thanh điều hướng và các khung nội dung. -->
+  <link rel="stylesheet" href="./src/styles.css">
+  <!-- Bố cục ảnh, thanh chọn hạng và phổ giá trị kỳ dị. -->
+  <link rel="stylesheet" href="./src/compression/images.css">
+  <!-- Bố cục các khung hình và đồ thị webcam. -->
+  <link rel="stylesheet" href="./src/webcam/webcam.css">
+</head>
+<!-- Áp dụng kiểu chữ và kích thước dành cho trình chiếu. -->
+<body class="presentation">
+<output id="clock">Đang chờ</output>
+<script>
+const nativeFrame=window.requestAnimationFrame.bind(window);
+const nativeCancel=window.cancelAnimationFrame.bind(window);
+let frames=0, ticks=0;
+function count(){frames++;nativeFrame(count)}
+nativeFrame(count);
+setInterval(()=>{ document.getElementById('clock').textContent='Khung tự nhiên '+frames+' / Nhịp thử '+ticks; },500);
+window.requestAnimationFrame=callback=>setTimeout(()=>{ticks++;callback(performance.now())},34);
+window.cancelAnimationFrame=clearTimeout;
+</script>
+  <!-- Phím Tab cho phép chuyển thẳng tới nội dung chính. -->
+  <a class="skip-link" href="#workspace">Đến thí nghiệm</a>
+  <!-- Đầu trang dùng chung cho cả hai bước. -->
+  <header class="masthead">
+    <!-- Căn tên dự án cùng hàng với nút toàn màn hình. -->
+    <div class="frame masthead-inner">
+      <!-- Bấm tên dự án để quay về bước nén ảnh. -->
+      <a class="brand" href="#compression" aria-label="SVD Interactive Lab, trang đầu">
+        <!-- Ẩn ký hiệu trang trí khỏi trình đọc màn hình. -->
+        <span class="brand-icon" aria-hidden="true">Σ</span>
+        <!-- Hiển thị tên ứng dụng và mục tương ứng trong giáo trình. -->
+        <span><strong>SVD Interactive Lab</strong><small>Đại số tuyến tính · Mục 4.5</small></span>
+      </a>
+      <!-- Nhóm thao tác trên toàn bộ trang. -->
+      <div class="top-actions">
+        <!-- app.mjs đăng ký sự kiện chuyển chế độ toàn màn hình. -->
+        <button id="fullscreen" type="button">Toàn màn hình</button>
+      </div>
+    </div>
+  </header>
+  <!-- app.mjs tạo liên kết từ danh sách tabs theo thứ tự trình chiếu. -->
+  <div class="navigation"><nav class="frame tabs" id="tabs" aria-label="Thí nghiệm"></nav></div>
+  <!-- tabindex âm cho phép chuyển tiêu điểm tới đây bằng JavaScript. -->
+  <main class="frame" id="workspace" tabindex="-1">
+    <!-- Gắn tên vùng giới thiệu với tiêu đề của bước hiện tại. -->
+    <section class="intro" aria-labelledby="page-title">
+      <!-- Gom tiêu đề và mô tả vào cùng cột. -->
+      <div>
+        <!-- Tên ứng dụng SVD đang trình bày. -->
+        <h1 id="page-title"></h1>
+        <!-- Mô tả ngắn mục tiêu của bước. -->
+        <p id="page-description"></p>
+      </div>
+      <!-- Vị trí hiển thị công thức tương ứng với tab. -->
+      <div class="identity" id="identity" aria-hidden="true"></div>
+    </section>
+    <!-- Thanh hướng dẫn người trình bày. -->
+    <section id="demo" class="demo-bar" aria-label="Kịch bản trình chiếu">
+      <!-- Số thứ tự bước và gợi ý thao tác. -->
+      <div><strong id="demo-step"></strong><span id="demo-note"></span></div>
+      <!-- Hai nút cập nhật phần sau dấu # của URL. -->
+      <div class="actions"><button id="demo-prev" type="button">Quay lại</button><button id="demo-next" type="button">Tiếp theo</button></div>
+    </section>
+    <!-- Mỗi lần chuyển tab, app.mjs gắn giao diện mới vào đây. -->
+    <section id="experiment" aria-labelledby="page-title"></section>
+  </main>
+  <!-- Thông báo nơi xử lý ảnh và khung hình. -->
+  <footer class="frame footer"><span>SVD Interactive Lab</span><span><i aria-hidden="true"></i> Tính toán trên thiết bị</span></footer>
+  <!-- Thông báo dự phòng khi trình duyệt tắt JavaScript. -->
+  <noscript><p class="frame">Bật JavaScript để chạy các thí nghiệm SVD.</p></noscript>
+  <!-- Điểm vào của ứng dụng, chạy sau khi trình duyệt phân tích HTML. -->
+  <script type="module" src="./src/app.mjs?v=32"></script>
+</body>
+</html>

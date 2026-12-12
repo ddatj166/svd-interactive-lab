@@ -1,0 +1,707 @@
+/* Dùng chung bảng màu, phông chữ và cỡ gốc cho cả hai bước trình chiếu. */
+:root {
+  color-scheme: light; /* Dùng giao diện sáng cho điều khiển của trình duyệt. */
+  --ink: #211931; /* Chữ chính. */
+  --muted: #655b73; /* Chú thích. */
+  --line: #e1dae9; /* Đường phân cách. */
+  --paper: #fff; /* Nền các bảng. */
+  --surface: #f5f2fa; /* Nền phụ. */
+  --accent: #5b3c9b; /* Điều khiển và trạng thái chọn. */
+  --accent-dark: #47307d; /* Chữ tím đậm. */
+  --accent-soft: #ece5fa; /* Nền của lựa chọn. */
+  --blue: #235eaa; /* Xanh lam cho ký hiệu toán học. */
+  --orange: #994617; /* Cam để phân biệt thừa số. */
+  --green: #2d6d57; /* Xanh lá cho kết quả. */
+  --red: #993b51; /* Đỏ cho cảnh báo. */
+  font-family: Inter, "Noto Sans", system-ui, sans-serif; /* Ưu tiên Inter rồi Noto Sans, sau đó dùng phông hệ thống. */
+  font-size: 16px; /* Đặt 1rem bằng 16px cho toàn trang. */
+  line-height: 1.55; /* Tính khoảng cách dòng theo cỡ chữ hiện tại. */
+  color: var(--ink); /* Dùng màu chữ chính. */
+  background: #f8f7fb; /* Dùng nền nhạt để làm nổi nội dung. */
+  font-synthesis: none; /* Tránh tạo kiểu đậm hoặc nghiêng giả khi thiếu phông tương ứng. */
+}
+
+/* Tính cả viền và phần đệm vào chiều rộng đã đặt, kể cả với phần tử giả. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box; /* Tính cả viền và đệm trong kích thước đã khai báo. */
+}
+
+/* Bỏ lề mặc định của trình duyệt và giữ vùng hiển thị rộng ít nhất 300px. */
+body {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  min-width: 300px; /* Giữ chiều rộng tối thiểu khi vùng chứa bị thu nhỏ. */
+}
+
+/* Dùng màu nhấn để người xem nhận ra liên kết. */
+a {
+  color: var(--accent); /* Dùng màu tím chủ đạo. */
+}
+
+/* Cho các điều khiển kế thừa kiểu chữ của phần bao quanh. */
+button,
+input,
+select {
+  font: inherit; /* Dùng kiểu chữ từ phần tử cha. */
+}
+
+/* Tạo nền trắng, viền mảnh và vùng bấm đủ cao cho nút và ô nhập thông thường. */
+button,
+select,
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  color: var(--ink); /* Dùng màu chữ chính. */
+  border: 1px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: 8px; /* Bo đều bốn góc. */
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+  min-height: 38px; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+}
+
+/* Chừa chỗ quanh chữ và đổi con trỏ khi có thể bấm. */
+button,
+select {
+  cursor: pointer; /* Dùng con trỏ bàn tay để báo có thể bấm. */
+  padding: .42rem .8rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+}
+
+/* Dùng chữ nhỏ, đậm để tên nút dễ đọc. */
+button {
+  font-size: .87rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 680; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Đổi nền và viền khi con trỏ qua nút đang hoạt động. */
+button:not(:disabled):hover {
+  border-color: #b2a0d8; /* Đổi màu viền và giữ nguyên độ dày. */
+  background: #f4effb; /* Dùng nền nhạt để làm nổi nội dung. */
+}
+
+/* Làm mờ điều khiển đã khóa và bỏ con trỏ hình bàn tay. */
+button:disabled,
+input:disabled {
+  opacity: .52; /* Giảm độ đậm của cả vùng và phần tử con. */
+  cursor: default; /* Dùng con trỏ mặc định khi bị khóa. */
+}
+
+/* Dùng nền tím và chữ trắng cho thao tác chính hoặc lựa chọn hiện tại. */
+.button-primary,
+button.primary,
+button[aria-pressed="true"],
+button[aria-selected="true"] {
+  background: var(--accent); /* Tô nền màu tím chủ đạo. */
+  color: white; /* Dùng màu trắng. */
+  border-color: var(--accent); /* Đổi màu viền và giữ nguyên độ dày. */
+}
+
+/* Tăng độ đậm khi rê chuột qua nút chính còn hiệu lực. */
+.button-primary:not(:disabled):hover,
+button.primary:not(:disabled):hover,
+button[aria-pressed="true"]:not(:disabled):hover,
+button[aria-selected="true"]:not(:disabled):hover {
+  background: var(--accent-dark); /* Tô nền màu tím đậm. */
+}
+
+/* Giới hạn ô nhập và danh sách theo chiều rộng vùng chứa. */
+select,
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  max-width: 100%; /* Giữ vừa chiều ngang của phần tử cha. */
+}
+
+/* Tách chữ trong ô nhập khỏi viền. */
+input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  padding: .35rem .65rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+}
+
+/* Thu nhỏ tên tệp để vừa bên cạnh nút chọn tệp. */
+input[type="file"] {
+  font-size: .84rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  padding-inline: .35rem; /* Chừa đệm hai bên theo chiều viết. */
+}
+
+/* Kéo thanh trượt hết hàng, cho phép co theo cột và tô phần đã chọn màu tím. */
+input[type="range"] {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  margin: .4rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+  accent-color: var(--accent); /* Tô màu nhấn cho phần được chọn của điều khiển gốc. */
+}
+
+/* Dùng cùng màu nhấn cho dấu chọn và tiến trình. */
+input[type="checkbox"],
+input[type="radio"],
+progress {
+  accent-color: var(--accent); /* Tô màu nhấn cho phần được chọn của điều khiển gốc. */
+}
+
+/* Vẽ vòng tím cách mép điều khiển 3px để theo dõi khi dùng bàn phím. */
+:focus-visible {
+  outline: 3px solid #895ed2; /* Vẽ đường bao bên ngoài mà không thay đổi kích thước ô. */
+  outline-offset: 3px; /* Tạo khe hở giữa viền và vòng báo tiêu điểm. */
+}
+
+/* Đặt ảnh, video và vùng vẽ trên dòng riêng, vừa với khung cha. */
+canvas,
+img,
+video {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  max-width: 100%; /* Giữ vừa chiều ngang của phần tử cha. */
+}
+
+/* Bỏ lề mặc định của hình minh họa để hình co được trong lưới. */
+figure {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Tách chú thích khỏi ảnh và dùng cỡ chữ nhỏ hơn. */
+figcaption {
+  margin-top: .38rem; /* Chừa lề ngoài phía trên. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  font-size: .84rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Để bố cục chung quyết định khoảng cách ngoài của tiêu đề. */
+h2,
+h3,
+h4 {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  line-height: 1.23; /* Tính khoảng cách dòng theo cỡ chữ hiện tại. */
+}
+
+/* Nới cỡ tiêu đề cấp hai và thu nhẹ khoảng cách giữa chữ. */
+h2 {
+  font-size: 1.2rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  letter-spacing: -.025em; /* Thu hẹp khoảng cách giữa các chữ theo cỡ chữ. */
+}
+
+/* Đặt tiêu đề cấp ba bằng cỡ chữ gốc. */
+h3 {
+  font-size: 1rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Chỉ tạo khoảng cách dọc giữa các đoạn. */
+p {
+  margin: .55rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+}
+
+/* Bỏ khoảng trống phía trên đoạn mở đầu. */
+p:first-child {
+  margin-top: 0; /* Bỏ lề ngoài phía trên. */
+}
+
+/* Bỏ khoảng trống phía dưới đoạn cuối. */
+p:last-child {
+  margin-bottom: 0; /* Bỏ lề ngoài phía dưới. */
+}
+
+/* Căn giữa nội dung, giới hạn chiều rộng và chừa lề hai bên. */
+.frame {
+  width: min(1380px, 100% - 3.5rem); /* Chừa tổng lề 3,5rem và giới hạn ở 1380px. */
+  margin-inline: auto; /* Chia đều khoảng trống ở hai bên để căn giữa. */
+}
+
+/* Đưa liên kết bỏ qua điều hướng ra trên mép màn hình khi chưa dùng. */
+.skip-link {
+  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
+  inset: .5rem auto auto .5rem; /* Đặt cách mép trên và trái một khoảng bằng nhau. */
+  z-index: 4; /* Đặt liên kết phía trên nội dung đầu trang. */
+  padding: .5rem; /* Chừa đệm đều bốn phía. */
+  background: white; /* Tô nền màu trắng. */
+  transform: translateY(-180%); /* Đẩy liên kết lên trên bằng 1,8 lần chiều cao của nó. */
+}
+
+/* Hiện liên kết lúc người dùng nhấn Tab tới nó. */
+.skip-link:focus {
+  transform: none; /* Đưa liên kết về vị trí có thể nhìn thấy. */
+}
+
+/* Tô nền đầu trang cùng màu các bảng nội dung. */
+.masthead {
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+}
+
+/* Căn giữa theo chiều dọc, đẩy logo và nhóm nút về hai phía. */
+.masthead-inner {
+  height: 74px; /* Cố định chiều cao. */
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  gap: 1rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Đặt biểu tượng cạnh tên ứng dụng và giữ cụm này đủ rộng khi co cửa sổ. */
+.brand {
+  display: inline-flex; /* Giữ nhóm trên dòng chữ và dùng Flexbox bên trong. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .71rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  text-decoration: none; /* Bỏ gạch chân mặc định của liên kết. */
+  color: var(--ink); /* Dùng màu chữ chính. */
+  line-height: 1.2; /* Tính khoảng cách dòng theo cỡ chữ hiện tại. */
+  flex-shrink: 0; /* Giữ kích thước khi hàng không đủ chỗ. */
+}
+
+/* Căn ký hiệu Σ giữa ô vuông tím bằng lưới một ô. */
+.brand-icon {
+  width: 40px; /* Cố định chiều rộng. */
+  height: 40px; /* Cố định chiều cao. */
+  border-radius: 12px; /* Bo đều bốn góc. */
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  place-items: center; /* Căn giữa cả hai chiều trong ô lưới. */
+  color: white; /* Dùng màu trắng. */
+  background: var(--accent); /* Tô nền màu tím chủ đạo. */
+  font: 28px Georgia, serif; /* Dùng phông Georgia hoặc phông có chân thay thế. */
+}
+
+/* Đặt tên ứng dụng trên dòng riêng với chữ hơi sát nhau. */
+.brand strong {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  font-size: 1rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  letter-spacing: -.02em; /* Thu hẹp khoảng cách giữa các chữ theo cỡ chữ. */
+}
+
+/* Đặt tên học phần dưới tên ứng dụng và giảm độ nổi bật. */
+.brand small {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  font-size: .74rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  margin-top: .24rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Cho phép các nút xuống hàng khi thiếu chiều ngang. */
+.top-actions,
+.actions {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .5rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Dùng viền dưới để tách thanh điều hướng khỏi nội dung. */
+.navigation {
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+  border-bottom: 1px solid var(--line); /* Kẻ đường phân cách ở đáy. */
+}
+
+/* Cho cuộn ngang nếu hai nhãn tab vượt chiều rộng cửa sổ. */
+.tabs {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  gap: .35rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  overflow-x: auto; /* Cho cuộn ngang khi nội dung rộng hơn khung. */
+  margin-top: .06rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Giữ nguyên độ rộng nhãn và dành trước 3px cho gạch dưới tab hiện tại. */
+.tabs a {
+  flex: 0 0 auto; /* Giữ kích thước tự nhiên, không giãn hoặc co theo hàng. */
+  padding: .68rem 1rem .73rem; /* Đặt đệm trên, hai bên rồi dưới. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  text-decoration: none; /* Bỏ gạch chân mặc định của liên kết. */
+  border-bottom: 3px solid transparent; /* Dành sẵn chỗ cho viền khi chuyển tab. */
+  font-weight: 690; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+  font-size: .9rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Phản hồi khi rê chuột lên tên tab. */
+.tabs a:hover {
+  background: var(--surface); /* Tô nền màu nền phụ. */
+  color: var(--accent); /* Dùng màu tím chủ đạo. */
+}
+
+/* Dùng thuộc tính aria-current do JavaScript đặt để đánh dấu tab đang mở. */
+.tabs a[aria-current] {
+  background: #f3eefb; /* Dùng nền nhạt để làm nổi nội dung. */
+  border-color: var(--accent); /* Đổi màu viền và giữ nguyên độ dày. */
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  border-radius: 9px 9px 0 0; /* Chỉ bo hai góc phía trên. */
+}
+
+/* Đặt tiêu đề và công thức ở hai đầu hàng giới thiệu. */
+.intro {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  gap: 1.4rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  padding: 1.8rem 0 1.35rem; /* Đặt đệm trên, hai bên rồi dưới. */
+}
+
+/* Cho tiêu đề lớn dần theo cửa sổ trong khoảng 2–3,2rem. */
+.intro h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem); /* Co giãn theo màn hình giữa cỡ tối thiểu và tối đa. */
+  line-height: 1.08; /* Tính khoảng cách dòng theo cỡ chữ hiện tại. */
+  letter-spacing: -.049em; /* Thu hẹp khoảng cách giữa các chữ theo cỡ chữ. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  font-weight: 780; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Giới hạn độ dài dòng mô tả và chừa khoảng cách dưới tiêu đề. */
+.intro p {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  max-width: 54rem; /* Giới hạn chiều dài dòng chữ. */
+  margin: .55rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .98rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Giữ công thức trên một dòng, căn các ký hiệu ở giữa hộp tím nhạt. */
+.identity {
+  flex-shrink: 0; /* Giữ kích thước khi hàng không đủ chỗ. */
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  justify-content: center; /* Căn giữa dọc theo trục chính. */
+  gap: .37rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  min-width: 10.25rem; /* Giữ chiều rộng tối thiểu khi vùng chứa bị thu nhỏ. */
+  padding: .52rem .9rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  border: 1px solid #e6dcf4; /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: 11px; /* Bo đều bốn góc. */
+  background: #f1ebf9; /* Dùng nền nhạt để làm nổi nội dung. */
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  font: 1.75rem Georgia, serif; /* Dùng phông Georgia hoặc phông có chân thay thế. */
+  white-space: nowrap; /* Giữ các ký hiệu trên cùng một hàng. */
+}
+
+/* Giảm độ nổi của dấu phép toán so với các ma trận. */
+.identity span {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Thu nhỏ chỉ số để chúng không làm tăng chiều cao dòng. */
+.identity sup,
+.identity sub {
+  font-size: .58em; /* Lấy 58% cỡ chữ của phần tử cha. */
+  line-height: 0; /* Giữ ký hiệu khỏi làm tăng khoảng cách giữa các dòng. */
+}
+
+/* Tô xanh thừa số in đậm thứ nhất. */
+.identity strong:nth-of-type(1) {
+  color: #235eaa; /* Dùng màu xanh lam. */
+}
+
+/* Tô cam thừa số in đậm thứ ba. */
+.identity strong:nth-of-type(3) {
+  color: #994617; /* Dùng màu cam đậm. */
+}
+
+/* Đặt chỉ dẫn bên trái và nút chuyển bước bên phải trong cùng một khung. */
+.demo-bar {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: 1rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  background: #f0eafb; /* Dùng nền nhạt để làm nổi nội dung. */
+  border: 1px solid #ded0f4; /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: 12px; /* Bo đều bốn góc. */
+  padding: .7rem 1rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  margin-bottom: 1rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Xếp số bước và gợi ý thành hai hàng gần nhau. */
+.demo-bar div:first-child {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  gap: .14rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Dùng chữ nhỏ, dịu màu cho gợi ý trình bày. */
+.demo-bar span {
+  font-size: .86rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Đảm bảo phần tử có thuộc tính hidden vẫn ẩn khi lớp khác đặt kiểu hiển thị. */
+[hidden] {
+  display: none !important; /* Ưu tiên ẩn dù quy tắc khác yêu cầu hiển thị. */
+}
+
+/* Chừa sẵn chiều cao cho nội dung trong lúc nạp mô-đun. */
+#experiment {
+  min-height: 18rem; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+}
+
+/* Dành cột trái cho điều khiển, cột phải nhận phần rộng còn lại. */
+.lab-grid {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: minmax(235px, 270px) minmax(0, 1fr); /* Cột điều khiển rộng 235–270px, cột kết quả co giãn. */
+  align-items: start; /* Căn các ô về đầu trục phụ. */
+  gap: 1rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Cho từng ô co nhỏ hơn kích thước tự nhiên của nội dung. */
+.lab-grid > *,
+.content-stack > * {
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Phân biệt từng bảng bằng nền trắng, bóng nhẹ và viền bo góc. */
+.panel {
+  border: 1px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+  border-radius: 13px; /* Bo đều bốn góc. */
+  padding: 1rem; /* Chừa đệm đều bốn phía. */
+  box-shadow: 0 1px 2px #271d3909; /* Tạo bóng mờ ngay bên dưới viền bảng. */
+}
+
+/* Xếp các khối từ trên xuống với khoảng cách đều. */
+.controls,
+.content-stack {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  align-content: start; /* Xếp các hàng từ đỉnh vùng chứa. */
+  gap: .85rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Đặt nhãn trên ô nhập và dùng chữ đậm vừa. */
+.controls label {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  gap: .24rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  font-size: .87rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 620; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Riêng ô chọn và nút radio nằm ngang với nhãn. */
+.controls label:has(input[type="checkbox"]),
+.controls label:has(input[type="radio"]) {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+}
+
+/* Căn tiêu đề và thao tác theo chân chữ, cho phép xuống hàng. */
+.section-head {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: baseline; /* Căn theo đường chân chữ dù cỡ chữ khác nhau. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  margin-bottom: .7rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Tự chọn số cột vừa khung, mỗi cột rộng ít nhất 180px nếu đủ chỗ. */
+.lab-cards {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); /* Xếp số cột tối đa vừa chỗ rồi chia đều phần dư. */
+  gap: .75rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Cho các số liệu tự xuống dòng theo chiều rộng bảng. */
+.metrics {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+}
+
+/* Dùng nền nhạt và độ rộng tối thiểu để phân tách các chỉ số. */
+.metric {
+  border: 1px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  background: var(--surface); /* Tô nền màu nền phụ. */
+  border-radius: 9px; /* Bo đều bốn góc. */
+  padding: .4rem .65rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  min-width: 85px; /* Giữ chiều rộng tối thiểu khi vùng chứa bị thu nhỏ. */
+}
+
+/* Cho giá trị một dòng riêng và giữ chiều rộng chữ số ổn định khi cập nhật. */
+.metric strong {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+  font-size: 1.14rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Đánh dấu nội dung phụ bằng màu chữ dịu hơn. */
+.muted {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Phóng to biểu thức toán theo cỡ chữ xung quanh. */
+.formula,
+math {
+  font-size: 1.15em; /* Lấy 115% cỡ chữ của phần tử cha. */
+}
+
+/* Cho công thức dài cuộn ngang trong khung riêng. */
+.formula {
+  overflow-x: auto; /* Cho cuộn ngang khi nội dung rộng hơn khung. */
+  background: var(--surface); /* Tô nền màu nền phụ. */
+  border-radius: 9px; /* Bo đều bốn góc. */
+  padding: .65rem .75rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+}
+
+/* Dùng vạch tím bên trái để phân biệt ghi chú với nội dung chính. */
+.callout {
+  border-left: 3px solid #a586d4; /* Vẽ vạch dọc tại mép trái. */
+  border-radius: 0 8px 8px 0; /* Chỉ bo hai góc bên phải. */
+  background: #f4f0fa; /* Dùng nền nhạt để làm nổi nội dung. */
+  padding: .65rem .8rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  color: #4c3e62; /* Dùng màu tím xám. */
+}
+
+/* Cho biết tiêu đề có thể bấm để thu hoặc mở phần chi tiết. */
+details summary {
+  cursor: pointer; /* Dùng con trỏ bàn tay để báo có thể bấm. */
+  font-weight: 710; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+}
+
+/* Chừa khoảng trống sau tiêu đề khi đã mở. */
+details[open] summary {
+  margin-bottom: .65rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Giữ thanh cuộn trong vùng bảng dữ liệu. */
+.table-scroll {
+  overflow: auto; /* Cho cuộn theo trục bị tràn. */
+}
+
+/* Gộp viền ô và dùng chữ số có cùng bề rộng để so sánh số liệu. */
+table {
+  border-collapse: collapse; /* Gộp hai viền kề nhau thành một nét. */
+  font-size: .9rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+}
+
+/* Căn phải số trong ô và để khoảng đệm giữa số với viền. */
+td,
+th {
+  border: 1px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  padding: .35rem .62rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  text-align: right; /* Căn chữ và số sang phải. */
+}
+
+/* Dùng màu nền phụ cho tiêu đề bảng. */
+th {
+  background: var(--surface); /* Tô nền màu nền phụ. */
+}
+
+/* Tách chân trang bằng đường kẻ và đặt hai thông tin ở hai đầu. */
+.footer {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .5rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  border-top: 1px solid var(--line); /* Kẻ đường phân cách phía trên. */
+  margin-top: 1.8rem; /* Chừa lề ngoài phía trên. */
+  padding: .8rem 0 1.2rem; /* Đặt đệm trên, hai bên rồi dưới. */
+  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Vẽ chấm xanh trước trạng thái tính toán trên thiết bị. */
+.footer i {
+  display: inline-block; /* Giữ trên dòng nhưng cho đặt kích thước riêng. */
+  width: 7px; /* Cố định chiều rộng. */
+  height: 7px; /* Cố định chiều cao. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  background: #35836c; /* Tô nền màu xanh báo hoạt động. */
+  margin-right: .22em; /* Chừa khoảng trống trước chữ kế tiếp. */
+}
+
+/* Ẩn các điều khiển chi tiết khi trình chiếu. */
+.presentation .detail-only {
+  display: none !important; /* Ưu tiên ẩn dù quy tắc khác yêu cầu hiển thị. */
+}
+
+/* Mở rộng vùng trình chiếu trên màn hình lớn. */
+.presentation .frame {
+  width: min(1550px, 100% - 2.5rem); /* Chừa tổng lề 2,5rem và giới hạn ở 1550px. */
+}
+
+/* Tăng cỡ tiêu đề chính để dễ nhìn từ xa. */
+.presentation .intro h1 {
+  font-size: clamp(2.15rem, 4.7vw, 3.85rem); /* Co giãn theo màn hình giữa cỡ tối thiểu và tối đa. */
+}
+
+/* Tăng cỡ mô tả và nội dung trong bảng khi trình chiếu. */
+.presentation .intro p,
+.presentation .panel {
+  font-size: 1.12rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tăng cỡ tiêu đề bảng để giữ phân cấp chữ. */
+.presentation .panel h2 {
+  font-size: 1.42rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Điều chỉnh bố cục cho màn hình rộng tối đa 820px. */
+@media (max-width: 820px) {
+  /* Thu lề mỗi bên còn 1rem. */
+  .frame,
+  .presentation .frame {
+    width: calc(100% - 2rem); /* Dành 1rem lề cho mỗi bên khi căn giữa. */
+  }
+
+  /* Giảm khoảng trống trên phần giới thiệu. */
+  .intro {
+    padding-top: 1.25rem; /* Tạo khoảng đệm bên trong phía trên. */
+  }
+
+  /* Thu cột điều khiển để dành chỗ cho kết quả. */
+  .lab-grid {
+    grid-template-columns: minmax(185px, 31%) minmax(0, 1fr); /* Giữ cột đầu ít nhất 185px, dành phần còn lại cho ảnh. */
+  }
+}
+
+/* Đơn giản hóa đầu trang khi chiều rộng còn tối đa 650px. */
+@media (max-width: 650px) {
+  /* Chuyển lưới mặc định thành một cột. */
+  .lab-grid {
+    grid-template-columns: 1fr; /* Dành một cột cho toàn bộ chiều ngang. */
+  }
+
+  /* Cho đầu trang cao theo nội dung và giữ khoảng đệm dọc. */
+  .masthead-inner {
+    min-height: 70px; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+    height: auto; /* Cho chiều cao tự điều chỉnh theo nội dung. */
+    padding-block: .55rem; /* Chừa đệm trên và dưới. */
+  }
+
+  /* Căn các nút về cuối hàng. */
+  .top-actions {
+    justify-content: flex-end; /* Dồn các mục về cuối trục chính. */
+  }
+
+  /* Thu gọn nút toàn màn hình để vừa cạnh tên ứng dụng. */
+  .top-actions button {
+    padding: .35rem .5rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+    font-size: .75rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+    min-height: 31px; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+  }
+
+  /* Giảm kích thước biểu tượng và bán kính góc theo cùng tỷ lệ. */
+  .brand-icon {
+    width: 32px; /* Cố định chiều rộng. */
+    height: 32px; /* Cố định chiều cao. */
+    font-size: 22px; /* Đặt cỡ ký hiệu theo pixel. */
+    border-radius: 9px; /* Bo đều bốn góc. */
+  }
+
+  /* Thu tên ứng dụng cho màn hình nhỏ. */
+  .brand strong {
+    font-size: .84rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  }
+
+  /* Thu dòng tên học phần tương ứng. */
+  .brand small {
+    font-size: .66rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  }
+
+  /* Giảm đệm ngang để hai tab nằm vừa hàng. */
+  .tabs a {
+    padding-inline: .7rem; /* Chừa đệm hai bên theo chiều viết. */
+  }
+
+  /* Ẩn hộp công thức cạnh tiêu đề khi không còn đủ chiều ngang. */
+  .identity {
+    display: none; /* Ẩn phần tử và giải phóng chỗ. */
+  }
+
+  /* Đặt nhóm chuyển bước dưới gợi ý, cùng căn về đầu dòng. */
+  .demo-bar {
+    align-items: start; /* Căn các ô về đầu trục phụ. */
+    flex-direction: column; /* Xếp các phần tử từ trên xuống. */
+  }
+}
+
+/* Tôn trọng tùy chọn giảm chuyển động của hệ điều hành. */
+@media (prefers-reduced-motion: reduce) {
+  /* Để trình duyệt cuộn trực tiếp khi chuyển vị trí. */
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important; /* Ưu tiên cuộn tức thời theo tùy chọn giảm chuyển động. */
+  }
+}

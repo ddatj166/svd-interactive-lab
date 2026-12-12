@@ -1,0 +1,805 @@
+/* Ưu tiên thuộc tính hidden khi mã xử lý ảnh bật hoặc tắt điều khiển. */
+.image-lab [hidden] {
+  display: none !important; /* Ưu tiên ẩn dù quy tắc khác yêu cầu hiển thị. */
+}
+
+/* Canh bảng chọn ảnh ở đầu ô lưới. */
+.image-lab .image-controls {
+  align-self: start; /* Căn riêng ô này về đầu vùng được cấp. */
+}
+
+/* Bỏ lề trên của tiêu đề đầu bảng. */
+.image-lab .image-control-title {
+  margin-top: 0; /* Bỏ lề ngoài phía trên. */
+}
+
+/* Tách nhóm lựa chọn mới bằng khoảng trống phía trên. */
+.image-controls h4 {
+  margin: 1.25rem 0 .4rem; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  letter-spacing: .015em; /* Tăng nhẹ khoảng cách giữa các chữ. */
+}
+
+/* Xếp nhãn trên ô nhập và cho cả cụm co theo cột. */
+.image-lab .image-field {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-direction: column; /* Xếp các phần tử từ trên xuống. */
+  gap: .35rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  margin: .65rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Dùng chữ hơi đậm cho tên trường. */
+.image-field > span {
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 600; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Cho ô nhập và hộp chọn vừa đúng bề rộng cột. */
+.image-lab .image-field input,
+.image-lab .image-field select {
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Thu nhỏ tên tệp để dành chỗ cho nút chọn ảnh. */
+.image-lab .image-field input[type=file] {
+  font-size: .82rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Căn thanh trượt và số chỉ giá trị trên cùng hàng. */
+.image-slider {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .65rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Căn phải số, chừa ít nhất hai chữ số để hạn chế xê dịch khi kéo. */
+.image-slider output {
+  min-width: 2ch; /* Dành chỗ ngang bằng hai chữ số 0. */
+  text-align: right; /* Căn chữ và số sang phải. */
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+  font-weight: 600; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Chừa một dòng trạng thái và cho phép ngắt tên tệp dài. */
+.image-status,
+.image-source {
+  min-height: 1.2em; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+  margin: .65rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+  overflow-wrap: anywhere; /* Cho ngắt ngay trong tên tệp nếu từ quá dài. */
+  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tách nhóm nút thao tác khỏi phần nhập liệu. */
+.image-actions {
+  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Cho vùng ảnh co lại khi cột bên cạnh cần thêm chỗ. */
+.image-main {
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Tách tiêu đề và nút thu phóng, cho thao tác xuống dòng nếu thiếu chỗ. */
+.image-panel-head {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  align-items: flex-start; /* Căn về đầu trục phụ của hàng. */
+  gap: .75rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  margin-bottom: .95rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Chừa khoảng nhỏ dưới tiêu đề bảng ảnh và bảng ma trận. */
+.image-panel-head h2,
+.image-inspector h2 {
+  margin: 0 0 .3rem; /* Đặt lề trên, hai bên rồi dưới. */
+}
+
+/* Giữ dòng hướng dẫn sát tiêu đề. */
+.image-panel-head p {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+}
+
+/* Cho các lựa chọn biểu đồ tự xuống hàng. */
+.image-plot-controls {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  gap: .4rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Căn nhãn Zoom giữa chiều cao của hộp chọn. */
+.image-zoom {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .4rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Tự chia cột theo số ảnh và khoảng rộng có sẵn. */
+.image-panes {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); /* Xếp số cột tối đa vừa chỗ rồi chia đều phần dư. */
+  gap: .7rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Loại lề mặc định để ảnh co được bên trong ô. */
+.image-pane {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+}
+
+/* Cho phép cuộn trong khung khi ảnh phóng lớn hơn ô. */
+.image-canvas-wrap {
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+  overflow: auto; /* Cho cuộn theo trục bị tràn. */
+  border-radius: .45rem; /* Bo đều bốn góc. */
+  background-color: #383e37; /* Tô lớp nền sau ảnh. */
+}
+
+/* Dùng bốn góc màu xen kẽ để tạo nền ô vuông nhận diện vùng trong suốt. */
+.image-pane[data-pane="result"] .image-canvas-wrap,
+.image-wipe {
+  background-color: #faf8f2; /* Tô lớp nền sau ảnh. */
+  background-image: conic-gradient(#d7d9d0 25%, transparent 0 50%, #d7d9d0 0 75%, transparent 0); /* Ghép bốn phần tư hình tròn xen kẽ màu và trong suốt. */
+  background-size: 16px 16px; /* Lặp mẫu theo ô vuông 16px. */
+}
+
+/* Nhân bề rộng khung với hệ số Zoom, giữ tỷ lệ ảnh và cho phép ảnh vượt khung. */
+.image-pane canvas {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  width: calc(100% * var(--image-zoom,1)); /* Phóng theo biến Zoom, hệ số mặc định là 1. */
+  height: auto; /* Cho chiều cao tự điều chỉnh theo nội dung. */
+  max-width: none; /* Gỡ giới hạn chiều rộng từ quy tắc chung. */
+  border: 0; /* Bỏ đường viền mặc định. */
+  border-radius: 0; /* Giữ góc vuông. */
+  background: transparent; /* Cho thấy nền của lớp bên dưới. */
+  image-rendering: auto; /* Để trình duyệt chọn cách nội suy khi đổi kích thước ảnh. */
+}
+
+/* Đặt tên ảnh dưới vùng vẽ bằng chữ đậm vừa. */
+.image-pane figcaption {
+  margin-top: .4rem; /* Chừa lề ngoài phía trên. */
+  font-size: .82rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 600; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Chia chỉ số thành các cột rộng ít nhất 125px. */
+.image-lab .image-metrics {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); /* Xếp số cột tối đa vừa chỗ rồi chia đều phần dư. */
+  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Xếp tên chỉ số và giá trị theo chiều dọc. */
+.image-metrics .metric {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-direction: column; /* Xếp các phần tử từ trên xuống. */
+  gap: .3rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Giữ chữ số cùng độ rộng để giá trị cập nhật ít làm lệch cột. */
+.image-metrics .metric strong {
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+}
+
+/* Thu nhỏ nhãn chỉ số để làm nổi bật giá trị. */
+.image-metrics .metric span {
+  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Canh dấu tích và phần chữ cạnh nhau dưới nhóm điều khiển. */
+.image-check {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  gap: .45rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Căn giữa biểu đồ và giữ tỷ lệ khi thu nhỏ theo bề rộng khung. */
+.image-plot-panel canvas {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  height: auto; /* Cho chiều cao tự điều chỉnh theo nội dung. */
+  max-width: 690px; /* Giới hạn bề rộng biểu đồ ở 690px. */
+  margin: 0 auto; /* Căn giữa theo chiều ngang, bỏ lề dọc. */
+  background: transparent; /* Cho thấy nền của lớp bên dưới. */
+}
+
+/* Chừa khoảng cách trước vùng vẽ biểu đồ. */
+.image-plot-title {
+  margin: 0 0 .35rem; /* Đặt lề trên, hai bên rồi dưới. */
+}
+
+/* Dùng nền tím nhạt và viền riêng cho bảng phổ giá trị kỳ dị. */
+.image-spectrum {
+  background: #faf7ff; /* Dùng nền nhạt để làm nổi nội dung. */
+  border-color: #ded3ee; /* Đổi màu viền và giữ nguyên độ dày. */
+  border-radius: 15px; /* Bo đều bốn góc. */
+}
+
+/* Dành phần rộng cho nhãn, cột tự co bên phải cho số đo. */
+.image-spectrum-rank,
+.image-spectrum-energy {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: 1fr auto; /* Chừa cột vừa số đo, nhãn nhận chiều ngang còn lại. */
+  align-items: baseline; /* Căn theo đường chân chữ dù cỡ chữ khác nhau. */
+  column-gap: .75rem; /* Tách hai cột theo chiều ngang. */
+}
+
+/* Nhấn mạnh tên tham số hạng k. */
+.image-spectrum-rank label {
+  font-weight: 650; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Dùng chữ số đậm, cùng độ rộng cho hạng và mức năng lượng. */
+.image-spectrum-rank output,
+.image-spectrum-energy strong {
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+  font-weight: 700; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Phóng to giá trị k để dễ theo dõi khi kéo. */
+.image-spectrum-rank output {
+  font-size: 1.45rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Cho thanh chọn hạng trải hết hai cột và thay giao diện mặc định bằng rãnh bo tròn. */
+.image-spectrum-rank input[type=range] {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
+  height: 1.3rem; /* Cố định chiều cao. */
+  margin: .65rem 0 .9rem; /* Đặt lề trên, hai bên rồi dưới. */
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: #e8dff4; /* Dùng nền nhạt để làm nổi nội dung. */
+  cursor: pointer; /* Dùng con trỏ bàn tay để báo có thể bấm. */
+}
+
+/* Vẽ núm tròn trắng viền tím trên Chrome, Edge và Safari. */
+.image-spectrum-rank input::-webkit-slider-thumb {
+  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
+  width: 1.15rem; /* Cố định chiều rộng. */
+  height: 1.15rem; /* Cố định chiều cao. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  border: 1px solid #6745a9; /* Vẽ viền liền quanh bốn cạnh. */
+  background: #fff; /* Tô nền màu trắng. */
+}
+
+/* Đặt kích thước và viền núm trượt tương ứng trên Firefox. */
+.image-spectrum-rank input::-moz-range-thumb {
+  width: 1rem; /* Cố định chiều rộng. */
+  height: 1rem; /* Cố định chiều cao. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  border: 1px solid #6745a9; /* Vẽ viền liền quanh bốn cạnh. */
+  background: #fff; /* Tô nền màu trắng. */
+}
+
+/* Căn tên biểu đồ với trục, dùng cỡ chữ lớn hơn nhãn thông thường. */
+.image-spectrum .image-plot-title {
+  margin: 0 .55rem; /* Đặt lề dọc trước, lề ngang sau. */
+  font-size: 1.35rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 500; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Cho biểu đồ phổ dùng hết cột thay vì giới hạn ở 690px. */
+.image-spectrum canvas {
+  max-width: none; /* Gỡ giới hạn chiều rộng từ quy tắc chung. */
+}
+
+/* Đẩy nhãn đầu và cuối trục về hai phía để người xem đọc phạm vi. */
+.image-spectrum-axis,
+.image-spectrum-legend {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  gap: .6rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+}
+
+/* Căn hai số đầu mút gần mép trong của biểu đồ. */
+.image-spectrum-axis {
+  margin-inline: .65rem; /* Chừa lề ngoài ở hai bên. */
+  font-size: 1.15rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tách chú giải khỏi trục và dùng cỡ chữ nhỏ hơn. */
+.image-spectrum-legend {
+  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  font-size: .83rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tạo chấm tím trước nhãn các giá trị kỳ dị được giữ. */
+.image-spectrum-legend span::before {
+  content: ''; /* Tạo phần tử giả rỗng để có thể vẽ bằng CSS. */
+  display: inline-block; /* Giữ trên dòng nhưng cho đặt kích thước riêng. */
+  width: .55rem; /* Cố định chiều rộng. */
+  height: .55rem; /* Cố định chiều cao. */
+  margin-inline-end: .3rem; /* Tách ký hiệu với chữ theo sau. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  background: #6745a9; /* Tô nền màu tím cho phần được giữ. */
+}
+
+/* Đổi chấm sang màu nâu cho phần phổ bị loại. */
+.image-spectrum-legend .image-spectrum-discarded::before {
+  background: #a75c36; /* Tô nền màu nâu cho phần bị bỏ. */
+}
+
+/* Ngăn phần tổng kết với biểu đồ bằng đường kẻ ngang. */
+.image-spectrum-summary {
+  border-top: 1px solid var(--line); /* Kẻ đường phân cách phía trên. */
+  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Dành chỗ theo chiều dọc cho công thức tổng các thành phần. */
+.image-spectrum-summary math {
+  margin-block: 1.5rem; /* Chừa lề ngoài phía trên và dưới công thức. */
+  font-size: 1.2rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Làm dịu tên chỉ số để nổi bật tỷ lệ năng lượng. */
+.image-spectrum-energy label {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Trải thanh năng lượng hết hai cột và đặt nền cho phần còn trống. */
+.image-spectrum-energy progress {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  height: .5rem; /* Cố định chiều cao. */
+  margin-top: .6rem; /* Chừa lề ngoài phía trên. */
+  border: 0; /* Bỏ đường viền mặc định. */
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: #e8dff4; /* Dùng nền nhạt để làm nổi nội dung. */
+  accent-color: #6745a9; /* Tô màu nhấn cho phần được chọn của điều khiển gốc. */
+}
+
+/* Vẽ rãnh nền của thanh năng lượng trên Chrome và Safari. */
+.image-spectrum-energy progress::-webkit-progress-bar {
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: #e8dff4; /* Dùng nền nhạt để làm nổi nội dung. */
+}
+
+/* Tô tím phần năng lượng được giữ trên Chrome và Safari. */
+.image-spectrum-energy progress::-webkit-progress-value {
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: #6745a9; /* Tô nền màu tím cho phần được giữ. */
+}
+
+/* Tô tím phần năng lượng được giữ trên Firefox. */
+.image-spectrum-energy progress::-moz-progress-bar {
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: #6745a9; /* Tô nền màu tím cho phần được giữ. */
+}
+
+/* Tạo khoảng cách giữa biểu đồ và nhóm lựa chọn. */
+.image-plot-controls {
+  margin-top: .85rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Dùng bảng màu chung cho hộp chọn nằm trong bảng phổ. */
+.image-spectrum .image-plot-controls select {
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+  border-color: var(--line); /* Đổi màu viền và giữ nguyên độ dày. */
+  color: var(--ink); /* Dùng màu chữ chính. */
+}
+
+/* Chừa khoảng nhỏ trên lời giải thích biểu đồ. */
+.image-plot-note {
+  margin: .45rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Bỏ phần trống khi chưa có ghi chú. */
+.image-plot-note:empty {
+  display: none; /* Ẩn phần tử và giải phóng chỗ. */
+}
+
+/* Dùng màu chữ phụ cho lời giải thích phổ. */
+.image-spectrum .image-plot-note {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Cho tên ma trận chiếm phần còn lại sau hai ô chỉ số rộng 130px. */
+.image-matrix-controls {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: 1fr 130px 130px; /* Trừ hai cột chỉ số 130px trước khi chia chỗ cho tên. */
+  gap: .65rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Canh thẳng các chữ số trong bảng ma trận. */
+.image-inspector table {
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+}
+
+/* Thay đổi độ đậm màu xanh theo độ lớn của phần tử ma trận. */
+.image-inspector td {
+  background: rgb(39 124 100 / var(--heat, 0)); /* Lấy độ đậm từ --heat, mặc định trong suốt. */
+}
+
+/* Giới hạn khung so ảnh, cắt phần tràn và làm mốc định vị cho hai lớp ảnh. */
+.image-wipe {
+  position: relative; /* Làm mốc cho phần tử con đặt vị trí tuyệt đối. */
+  width: min(100%, 460px); /* Co theo cột, tối đa 460px. */
+  margin: .7rem auto; /* Căn giữa theo chiều ngang và chừa lề trên dưới. */
+  overflow: hidden; /* Cắt nội dung vượt khỏi biên khung. */
+  border-radius: .4rem; /* Bo đều bốn góc. */
+}
+
+/* Cho hai ảnh cùng bề rộng và cùng gốc hiển thị. */
+.image-wipe canvas {
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  height: auto; /* Cho chiều cao tự điều chỉnh theo nội dung. */
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  border: 0; /* Bỏ đường viền mặc định. */
+  border-radius: 0; /* Giữ góc vuông. */
+}
+
+/* Chồng ảnh thứ hai và cắt từ bên trái theo vị trí thanh chia. */
+.image-wipe canvas + canvas {
+  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
+  inset: 0; /* Đặt cả bốn mép sát khung bao. */
+  clip-path: inset(0 0 0 var(--wipe, 50%)); /* Cắt mép trái theo biến --wipe, mặc định ở giữa ảnh. */
+}
+
+/* Vẽ vạch trắng đúng tại ranh giới giữa hai ảnh. */
+.image-wipe::after {
+  content: ''; /* Tạo phần tử giả rỗng để có thể vẽ bằng CSS. */
+  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
+  height: 100%; /* Phủ hết chiều cao của khung. */
+  top: 0; /* Bắt đầu từ mép trên của khung cha. */
+  left: var(--wipe, 50%); /* Dịch tới vị trí thanh chia, mặc định ở giữa ảnh. */
+  border-left: 2px solid white; /* Vẽ vạch dọc tại mép trái. */
+}
+
+/* Tách vùng so sánh khỏi phần trên và dưới. */
+.image-comparison {
+  margin: .8rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+}
+
+/* Điều chỉnh ô nhập ma trận khi màn hình rộng tối đa 620px. */
+@media (max-width: 620px) {
+  /* Chia phần điều khiển ma trận thành hai cột bằng nhau. */
+  .image-matrix-controls {
+    grid-template-columns: 1fr 1fr; /* Chia đều chiều ngang cho hai cột. */
+  }
+
+  /* Cho lựa chọn tên ma trận chiếm cả hàng đầu. */
+  .image-matrix-controls label:first-child {
+    grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  }
+}
+
+/* Dùng sắc nâu cho số âm, giữ cách tính độ đậm theo độ lớn. */
+.image-inspector td.image-negative {
+  background: rgb(169 90 59 / var(--heat, 0)); /* Lấy độ đậm từ --heat, mặc định trong suốt. */
+}
+
+/* Giảm cỡ tiêu đề từng nhóm ảnh so sánh hạng. */
+.image-rank-comparison h3 {
+  margin: 1rem 0 .5rem; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .9rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Quy ước màu âm, bằng 0 và dương cho các thành phần hạng một. */
+.image-components {
+  --component-negative: #69aaf6; /* Màu cho hệ số âm. */
+  --component-zero: #2f333a; /* Màu tại điểm 0. */
+  --component-positive: #fba363; /* Màu cho hệ số dương. */
+  --component-muted: var(--muted); /* Dùng lại màu chữ phụ của trang. */
+  background: #fcfbfe; /* Dùng nền nhạt để làm nổi nội dung. */
+}
+
+/* Tách tiêu đề khỏi các nút chuyển nhóm thành phần. */
+.image-components h2 {
+  margin: 0 0 .55rem; /* Đặt lề trên, hai bên rồi dưới. */
+}
+
+/* Đặt thông tin nhóm và nút điều hướng ở hai đầu, cho phép xuống hàng. */
+.image-component-toolbar {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  justify-content: space-between; /* Đẩy các phần tử ra hai đầu, chia đều khoảng trống ở giữa. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  gap: .5rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  color: var(--component-muted); /* Dùng màu chú thích số hạng. */
+  font-size: .88rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Làm mờ nút khi đã đến nhóm đầu hoặc nhóm cuối. */
+.image-components button:disabled {
+  opacity: .55; /* Giảm độ đậm của cả vùng và phần tử con. */
+}
+
+/* Xếp bốn thành phần trên một hàng và bỏ dấu đầu dòng mặc định. */
+.image-component-list {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* Chia đều thành 4 cột có thể co nhỏ. */
+  gap: 1.35rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  margin: .9rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+  padding: 0; /* Bỏ đệm mặc định. */
+  list-style: none; /* Bỏ ký hiệu đánh dấu từng mục. */
+}
+
+/* Căn giữa nhãn và lấy mỗi ô làm mốc đặt dấu cộng. */
+.image-component-list li {
+  position: relative; /* Làm mốc cho phần tử con đặt vị trí tuyệt đối. */
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+  text-align: center; /* Căn giữa nhãn theo chiều ngang. */
+}
+
+/* Chèn dấu cộng vào khoảng trống giữa hai thành phần liên tiếp. */
+.image-component-list li + li::before {
+  content: '+'; /* Chèn dấu cộng giữa các số hạng. */
+  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
+  top: calc((100% - 3rem) / 2); /* Căn vào giữa sau khi trừ vùng nhãn 3rem. */
+  left: -.93rem; /* Dịch dấu cộng sang khoảng trống bên trái ô. */
+  color: var(--component-muted); /* Dùng màu chú thích số hạng. */
+  line-height: 0; /* Giữ ký hiệu khỏi làm tăng khoảng cách giữa các dòng. */
+}
+
+/* Hiển thị từng thành phần trong ô vuông, giữ tỷ lệ và làm rõ từng pixel. */
+.image-component-list canvas {
+  box-sizing: border-box; /* Tính cả viền và đệm trong kích thước đã khai báo. */
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  aspect-ratio: 1; /* Giữ chiều rộng bằng chiều cao. */
+  object-fit: contain; /* Giữ đủ ảnh khi tỷ lệ khung thay đổi. */
+  image-rendering: pixelated; /* Khi phóng to, mỗi điểm ảnh là một ô rõ nét. */
+  background: #2f333a; /* Tô nền màu xám than ứng với giá trị 0. */
+  border: 2px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: .35rem; /* Bo đều bốn góc. */
+}
+
+/* Đánh viền tím cho thành phần đang được cộng vào ảnh hạng k. */
+.image-component-list [data-included=true] canvas {
+  border-color: #8667bb; /* Đổi màu viền và giữ nguyên độ dày. */
+}
+
+/* Đặt công thức của từng số hạng dưới hình. */
+.image-component-term {
+  margin-top: .35rem; /* Chừa lề ngoài phía trên. */
+  font-size: .95rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Dùng chữ nhỏ cho trạng thái số hạng và chú thích chung. */
+.image-component-status,
+.image-component-note {
+  color: var(--component-muted); /* Dùng màu chú thích số hạng. */
+  font-size: .8rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Nhấn mạnh nhãn của số hạng đã chọn bằng màu tím đậm. */
+.image-component-list [data-included=true] .image-component-status {
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+}
+
+/* Cho các mục chú giải màu xuống hàng khi thiếu chỗ. */
+.image-component-legend {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  gap: .85rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  font-size: .82rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Vẽ ô màu nhỏ ngay trước tên từng loại giá trị. */
+.image-component-legend i {
+  display: inline-block; /* Giữ trên dòng nhưng cho đặt kích thước riêng. */
+  width: .65rem; /* Cố định chiều rộng. */
+  height: .65rem; /* Cố định chiều cao. */
+  margin-inline-end: .25rem; /* Tách ký hiệu với chữ theo sau. */
+  border-radius: .15rem; /* Bo đều bốn góc. */
+}
+
+/* Dùng xanh lam cho phần tử âm. */
+.image-component-negative {
+  background: var(--component-negative); /* Tô nền màu quy ước cho giá trị âm. */
+}
+
+/* Dùng xám đậm có viền để phân biệt giá trị 0 với nền. */
+.image-component-zero {
+  background: var(--component-zero); /* Tô nền màu quy ước cho giá trị 0. */
+  outline: 1px solid #747a84; /* Vẽ đường bao bên ngoài mà không thay đổi kích thước ô. */
+}
+
+/* Dùng cam cho phần tử dương. */
+.image-component-positive {
+  background: var(--component-positive); /* Tô nền màu quy ước cho giá trị dương. */
+}
+
+/* Tách lời giải thích thang màu khỏi chú giải. */
+.image-component-note {
+  margin: .35rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+}
+
+/* Chuyển bố cục số hạng khi bề rộng còn tối đa 540px. */
+@media (max-width: 540px) {
+  /* Xếp hai thành phần trên mỗi hàng để giữ kích thước ảnh. */
+  .image-component-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+  }
+
+  /* Bỏ dấu cộng trước phần tử lẻ vì đó là đầu hàng mới. */
+  .image-component-list li:nth-child(odd)::before {
+    content: none; /* Loại bỏ phần tử giả ở đầu hàng. */
+  }
+}
+
+/* Đặt bảng nguồn ảnh phía trên toàn bộ kết quả nén. */
+.lab-grid.image-compression {
+  grid-template-columns: minmax(0, 1fr); /* Dành một cột cho toàn bộ chiều ngang. */
+}
+
+/* Chia các thao tác chọn ảnh thành bốn cột thẳng hàng. */
+.image-compression .image-controls {
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* Chia đều thành 4 cột có thể co nhỏ. */
+  align-items: start; /* Căn các ô về đầu trục phụ. */
+  gap: .55rem 1rem; /* Đặt khe giữa hàng trước, giữa cột sau. */
+}
+
+/* Cho tiêu đề nguồn ảnh trải ngang cả bốn cột. */
+.image-compression .image-control-title {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  font-size: 1rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Dùng khoảng cách của lưới để tách các ô nhập. */
+.image-compression .image-controls .image-field {
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+}
+
+/* Đặt lựa chọn ảnh xám hoặc RGB ở cột ba của hàng thứ hai. */
+.image-compression .image-controls :has(> [data-input="color"]) {
+  grid-row: 2; /* Chỉ định hàng trong lưới, đếm từ 1. */
+  grid-column: 3; /* Chỉ định cột trong lưới, đếm từ 1. */
+}
+
+/* Đặt chức năng dán ảnh vào cột cuối cạnh chế độ màu. */
+.image-compression .image-controls :has(> [data-action="paste-image"]) {
+  grid-row: 2; /* Chỉ định hàng trong lưới, đếm từ 1. */
+  grid-column: 4; /* Chỉ định cột trong lưới, đếm từ 1. */
+}
+
+/* Cho tên ảnh và kích thước chiếm hai cột đầu. */
+.image-compression .image-controls .image-source {
+  grid-column: 1 / 3; /* Từ đường lưới 1 đến 3, tức hai cột đầu. */
+}
+
+/* Dành hai cột cuối cho thông báo tính toán. */
+.image-compression .image-controls .image-status {
+  grid-column: 3 / -1; /* Từ đường lưới 3 đến đường cuối cùng. */
+}
+
+/* Đặt nút đặt lại và tải ảnh trong nửa phải hàng thứ ba. */
+.image-compression .image-controls .image-actions {
+  grid-column: 3 / -1; /* Từ đường lưới 3 đến đường cuối cùng. */
+  grid-row: 3; /* Chỉ định hàng trong lưới, đếm từ 1. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+}
+
+/* Đồng nhất khoảng cách phía trên ba dòng thông báo. */
+.image-compression .image-controls .image-source,
+.image-compression .image-controls .image-status,
+.image-compression .image-controls [data-text="clipboard"] {
+  margin: .3rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+}
+
+/* Thu nhỏ gợi ý bàn phím khi dán ảnh. */
+.image-compression .image-controls [data-text="clipboard"] {
+  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Cho vùng ảnh rộng hơn vùng biểu đồ theo tỷ lệ 1,15 trên 1. */
+.image-compression .image-main {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); /* Chia chỗ còn lại thành hai phần theo tỷ lệ 1,15 trên 1. */
+  align-items: start; /* Căn các ô về đầu trục phụ. */
+}
+
+/* Dùng hết chiều ngang cho danh sách thành phần và bảng ma trận. */
+.image-compression .image-components,
+.image-compression .image-inspector {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+}
+
+/* Đặt ảnh gốc, ảnh dựng lại và phần dư cạnh nhau trong ba ô bằng nhau. */
+.image-compression .image-panes {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* Chia đều thành 3 cột có thể co nhỏ. */
+  gap: .75rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Tăng cỡ chú thích cho bộ ba ảnh nén. */
+.image-compression .image-pane figcaption {
+  font-size: .88rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tách dòng giải thích phần dư khỏi cả ảnh và chỉ số. */
+.image-residual-note {
+  margin: .55rem 0 .75rem; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .83rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Dùng đường kẻ và khoảng đệm để phân biệt tùy chọn biểu đồ. */
+.image-compression .image-plot-options {
+  margin-top: .85rem; /* Chừa lề ngoài phía trên. */
+  border-top: 1px solid var(--line); /* Kẻ đường phân cách phía trên. */
+  padding-top: .7rem; /* Tạo khoảng đệm bên trong phía trên. */
+}
+
+/* Dùng chữ tím đậm cho tiêu đề tùy chọn. */
+.image-compression .image-plot-options summary {
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  font-size: .87rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Thu khoảng trống dưới thanh hạng để gợi ý phím nằm gần hơn. */
+.image-compression .image-spectrum-rank input {
+  margin-bottom: .55rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Đặt gợi ý điều chỉnh hạng ở cuối hàng. */
+.image-rank-actions {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  justify-content: flex-end; /* Dồn các mục về cuối trục chính. */
+  margin-bottom: .65rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Dùng màu chữ phụ cho lượng tăng giảm mỗi lần nhấn. */
+.image-rank-actions span {
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  font-size: .82rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Mô phỏng hình phím bấm bằng viền bo tròn và ký hiệu căn giữa. */
+.image-rank-actions kbd {
+  display: inline-block; /* Giữ trên dòng nhưng cho đặt kích thước riêng. */
+  min-width: 1.35rem; /* Giữ chiều rộng tối thiểu khi vùng chứa bị thu nhỏ. */
+  border: 1px solid var(--line); /* Vẽ viền liền quanh bốn cạnh. */
+  background: var(--paper); /* Tô nền màu trắng của bảng. */
+  border-radius: .25rem; /* Bo đều bốn góc. */
+  text-align: center; /* Căn giữa nhãn theo chiều ngang. */
+  color: var(--ink); /* Dùng màu chữ chính. */
+}
+
+/* Thu gọn các cột khi chiều rộng còn tối đa 900px. */
+@media (max-width: 900px) {
+  /* Đặt biểu đồ bên dưới vùng ảnh kết quả. */
+  .image-compression .image-main {
+    grid-template-columns: minmax(0, 1fr); /* Dành một cột cho toàn bộ chiều ngang. */
+  }
+
+  /* Thu lưới chọn nguồn ảnh còn hai cột. */
+  .image-compression .image-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+  }
+
+  /* Hủy vị trí hàng và cột cố định để các ô tự xếp vào lưới hai cột. */
+  .image-compression .image-controls :has(> [data-input="color"]),
+  .image-compression .image-controls :has(> [data-action="paste-image"]),
+  .image-compression .image-controls .image-actions,
+  .image-compression .image-controls .image-source,
+  .image-compression .image-controls .image-status {
+    grid-column: auto; /* Để lưới tự chọn cột trống. */
+    grid-row: auto; /* Để lưới tự tìm hàng còn chỗ. */
+  }
+}
+
+/* Điều chỉnh lần cuối cho màn hình rộng tối đa 440px. */
+@media (max-width: 440px) {
+  /* Mỗi lựa chọn nguồn ảnh chiếm trọn một dòng. */
+  .image-compression .image-controls {
+    grid-template-columns: minmax(0, 1fr); /* Dành một cột cho toàn bộ chiều ngang. */
+  }
+
+  /* Giữ hai ảnh mỗi hàng và thu hẹp khoảng trống. */
+  .image-compression .image-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+    gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  }
+}

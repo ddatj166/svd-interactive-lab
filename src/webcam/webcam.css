@@ -1,0 +1,321 @@
+/* Quy ước màu nguồn, mô hình và nền ước lượng trong bố cục một cột. */
+.webcam-lab {
+  --web-input: #275f9d; /* Khung nguồn. */
+  --web-model: #6444a2; /* Mô hình SVD. */
+  --web-estimate: #267654; /* Nền ước lượng. */
+  grid-template-columns: minmax(0, 1fr); /* Dành một cột cho toàn bộ chiều ngang. */
+}
+
+/* Giữ video làm nguồn đọc khung hình, ẩn khỏi bố cục và bỏ nhận nhấp chuột. */
+.webcam-video-source {
+  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
+  width: 1px; /* Cố định chiều rộng. */
+  height: 1px; /* Cố định chiều cao. */
+  opacity: 0; /* Làm video trong suốt nhưng vẫn giữ nguồn hình. */
+  pointer-events: none; /* Để sự kiện chuột đi qua lớp video. */
+}
+
+/* Bỏ lề mặc định và cho khung ảnh co theo cột. */
+.webcam-figure {
+  min-width: 0; /* Cho phép co nhỏ hơn bề rộng tự nhiên của nội dung. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+}
+
+/* Đặt tên khung bằng chữ xanh đậm, tách khỏi ảnh bên dưới. */
+.webcam-figure figcaption {
+  margin-bottom: .35rem; /* Tách khỏi nội dung tiếp theo. */
+  color: var(--web-input); /* Dùng màu xanh của nguồn hình. */
+  font-weight: 700; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Giữ tỷ lệ 4 trên 3 của khung xử lý 160 × 120 và tô nền chờ. */
+.webcam-figure canvas {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  aspect-ratio: 4 / 3; /* Giữ cùng tỷ lệ với khung video 160 × 120. */
+  border-radius: .55rem; /* Bo đều bốn góc. */
+  background: #e9edf3; /* Tô nền màu xám nhạt cho khung chờ. */
+}
+
+/* Dành sẵn chiều cao cho trạng thái, căn chấm báo cạnh nội dung. */
+.webcam-statusbar {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  min-height: 1.6rem; /* Giữ đủ chiều cao ngay cả khi chưa có nội dung. */
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tạo chấm tròn xám có kích thước cố định ở đầu thanh trạng thái. */
+.webcam-statusbar::before {
+  content: ''; /* Tạo phần tử giả rỗng để có thể vẽ bằng CSS. */
+  width: .55rem; /* Cố định chiều rộng. */
+  height: .55rem; /* Cố định chiều cao. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  background: #78867d; /* Tô nền màu xám cho trạng thái nghỉ. */
+  flex: none; /* Giữ kích thước tự nhiên, không giãn hoặc co theo hàng. */
+}
+
+/* Chấm vàng nâu cho biết hệ thống đang thu mẫu hoặc tính SVD. */
+.webcam-statusbar[data-state="working"]::before {
+  background: #9a672c; /* Tô nền màu vàng nâu khi đang xử lý. */
+}
+
+/* Chấm xanh cho biết nguồn hình hoặc mô hình đã sẵn sàng. */
+.webcam-statusbar[data-state="active"]::before {
+  background: #328166; /* Tô nền màu xanh khi sẵn sàng. */
+}
+
+/* Chấm đỏ báo sự cố khi mở camera hoặc xử lý khung. */
+.webcam-statusbar[data-state="error"]::before {
+  background: #b5544a; /* Tô nền màu đỏ khi gặp lỗi. */
+}
+
+/* Cho khoảng đệm tăng theo màn hình trong giới hạn 0,85–1,5rem. */
+.webcam-quick {
+  padding: clamp(.85rem, 2.5vw, 1.5rem); /* Co giãn đệm theo chiều rộng màn hình. */
+}
+
+/* Cho các nút chuyển bước tự xuống hàng nếu khung hẹp. */
+.webcam-quick-steps {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Dựa vào aria-pressed để nhấn mạnh bước hiện tại bằng viền tím. */
+.webcam-quick-steps button[aria-pressed="true"] {
+  background: var(--accent-soft); /* Tô nền màu tím nhạt. */
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  border-color: var(--accent); /* Đổi màu viền và giữ nguyên độ dày. */
+}
+
+/* Giới hạn chiều dài dòng giải thích theo chiều rộng khoảng 62 ký tự. */
+.webcam-quick .webcam-quick-explanation {
+  margin: .7rem 0; /* Đặt lề dọc trước, lề ngang sau. */
+  max-width: 62ch; /* Giới hạn độ dài dòng theo bề rộng của 62 chữ số 0. */
+}
+
+/* Chừa khoảng trống giữa nhóm nút và các tham số. */
+.webcam-quick-toolbar {
+  margin-bottom: .8rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Canh nhãn cạnh ô nhập, cho phép ngắt hàng trên màn hình nhỏ. */
+.webcam-quick-toolbar label {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  flex-wrap: wrap; /* Chuyển phần tử thừa sang hàng tiếp theo. */
+  gap: .5rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Giới hạn chiều rộng điều khiển theo phần còn trống trong thanh công cụ. */
+.webcam-quick-toolbar input {
+  width: min(9rem, 100%); /* Co theo nhãn, tối đa 9rem. */
+}
+
+/* Dùng ô ngắn cho số khung thu nền. */
+.webcam-quick-toolbar .webcam-quick-samples input {
+  width: 4.5rem; /* Cố định chiều rộng. */
+}
+
+/* Đặt khung nguồn và nền ước lượng cạnh nhau trong hai cột bằng nhau. */
+.webcam-quick-frames {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+  gap: .75rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+}
+
+/* Đặt số pixel được đánh dấu trên một dòng nhỏ dưới ảnh. */
+.webcam-quick-frames figure > span {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  margin-top: .35rem; /* Chừa lề ngoài phía trên. */
+}
+
+/* Tách thông báo số mẫu nền khỏi hàng ảnh cuối. */
+.webcam-quick-detail {
+  margin: .6rem 0 0; /* Đặt lề trên, hai bên rồi dưới. */
+  font-size: .88rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Giữ toàn bộ ảnh trong khung khi giới hạn chiều cao theo màn hình. */
+.webcam-quick-frames canvas {
+  max-height: 41vh; /* Giới hạn chiều cao theo tỷ lệ chiều cao màn hình. */
+  object-fit: contain; /* Giữ đủ ảnh khi tỷ lệ khung thay đổi. */
+}
+
+/* Tạo nền ô vuông 18px phía sau vùng trong suốt của ảnh đã tách. */
+.webcam-quick-frames [data-quick-cutout] {
+  background: conic-gradient(#e4e8ef 25%, #fff 0 50%, #e4e8ef 0 75%, #fff 0) 0 0 / 18px 18px; /* Lặp ô bàn cờ để nhận biết vùng trong suốt. */
+}
+
+/* Dùng màu xanh lá để nhận biết kết quả ở khung thứ hai. */
+.webcam-quick-frames figure:nth-child(2) figcaption {
+  color: var(--web-estimate); /* Dùng màu xanh của kết quả ước lượng. */
+}
+
+/* Lật ngang các ảnh khi dùng camera, chỉ tác động lên cách hiển thị. */
+.webcam-lab[data-mirrored] .webcam-quick-frames canvas {
+  transform: scaleX(-1); /* Đảo trái và phải sau khi vẽ khung. */
+}
+
+/* Quy định bố cục ảnh cho màn hình rộng tối đa 580px. */
+@media (max-width: 580px) {
+  /* Giữ hai cột để người xem vẫn so sánh được các khung cạnh nhau. */
+  .webcam-quick-frames {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+  }
+}
+
+/* Đặt bộ chọn hạng và ngưỡng cạnh nhau, chừa khoảng dưới trước vùng ảnh. */
+.webcam-quick-adjustments {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* Chia đều thành 2 cột có thể co nhỏ. */
+  gap: .55rem .75rem; /* Đặt khe giữa hàng trước, giữa cột sau. */
+  margin-bottom: .9rem; /* Tách khỏi nội dung tiếp theo. */
+}
+
+/* Cho mục ổn định sáng chiếm trọn hàng, căn ô chọn cùng dòng với nhãn. */
+.webcam-quick-stabilize {
+  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .5rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  font-size: .9rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Tô dấu tích theo màu nhấn chung. */
+.webcam-quick-stabilize input {
+  accent-color: var(--accent); /* Tô màu nhấn cho phần được chọn của điều khiển gốc. */
+}
+
+/* Đổi cách xếp điều khiển khi màn hình rộng tối đa 580px. */
+@media (max-width: 580px) {
+  /* Đặt thanh ngưỡng dưới thanh hạng để cả hai đủ dài. */
+  .webcam-quick-adjustments {
+    grid-template-columns: minmax(0, 1fr); /* Dành một cột cho toàn bộ chiều ngang. */
+  }
+}
+
+/* Dùng cột linh hoạt cho nhãn và cột vừa nội dung cho giá trị trong khung tím. */
+.webcam-quick-rank {
+  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
+  grid-template-columns: minmax(0, 1fr) auto; /* Để cột chữ co được và cột số vừa nội dung. */
+  gap: .45rem .8rem; /* Đặt khe giữa hàng trước, giữa cột sau. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  padding: .65rem .85rem .55rem; /* Đặt đệm trên, hai bên rồi dưới. */
+  border: 1px solid #ded3ee; /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: .7rem; /* Bo đều bốn góc. */
+  background: #f9f6ff; /* Dùng nền nhạt để làm nổi nội dung. */
+}
+
+/* Làm nổi tên tham số bằng chữ đậm. */
+.webcam-quick-rank label {
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  font-weight: 700; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+}
+
+/* Đặt dòng giải thích nhỏ và nhạt ngay dưới tên tham số. */
+.webcam-quick-rank small {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+  font-weight: 400; /* Trả về độ đậm thông thường. */
+  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+}
+
+/* Dùng nền riêng và chữ số cùng độ rộng để dễ theo dõi giá trị thay đổi. */
+.webcam-quick-rank output {
+  padding: .18rem .65rem; /* Đặt đệm dọc trước, đệm ngang sau. */
+  border-radius: .42rem; /* Bo đều bốn góc. */
+  background: #ede4fb; /* Dùng nền nhạt để làm nổi nội dung. */
+  color: var(--accent-dark); /* Dùng màu tím đậm. */
+  font: 700 1rem/1.5 system-ui, sans-serif; /* Dùng chữ hệ thống đậm với chiều cao dòng gấp 1,5 lần cỡ chữ. */
+  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+}
+
+/* Cho thanh kéo chiếm hết hàng và bỏ hình thức mặc định để tự vẽ rãnh. */
+.webcam-quick-rank input {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
+  height: 1.2rem; /* Cố định chiều cao. */
+  margin: 0; /* Bỏ lề ngoài ở cả bốn phía. */
+  background: transparent; /* Cho thấy nền của lớp bên dưới. */
+  cursor: pointer; /* Dùng con trỏ bàn tay để báo có thể bấm. */
+}
+
+/* Làm mờ và bỏ con trỏ hình bàn tay khi chưa học xong nền. */
+.webcam-quick-rank input:disabled {
+  cursor: default; /* Dùng con trỏ mặc định khi bị khóa. */
+  opacity: .55; /* Giảm độ đậm của cả vùng và phần tử con. */
+}
+
+/* Trên Chrome và Safari, đổi màu rãnh đúng tại phần trăm do JavaScript cập nhật. */
+.webcam-quick-rank input::-webkit-slider-runnable-track {
+  height: .38rem; /* Cố định chiều cao. */
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: linear-gradient(90deg, var(--accent) var(--rank-progress, 0%), #e0d5f0 var(--rank-progress, 0%)); /* Chuyển màu tại vị trí núm trượt, mặc định ở 0%. */
+}
+
+/* Trên Firefox, dùng cùng tỷ lệ để tô phần đã kéo trên rãnh. */
+.webcam-quick-rank input::-moz-range-track {
+  height: .38rem; /* Cố định chiều cao. */
+  border-radius: 1rem; /* Bo đều bốn góc. */
+  background: linear-gradient(90deg, var(--accent) var(--rank-progress, 0%), #e0d5f0 var(--rank-progress, 0%)); /* Chuyển màu tại vị trí núm trượt, mặc định ở 0%. */
+}
+
+/* Căn núm tròn vào giữa rãnh mảnh bằng lề trên âm trên Chrome và Safari. */
+.webcam-quick-rank input::-webkit-slider-thumb {
+  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
+  width: 1rem; /* Cố định chiều rộng. */
+  height: 1rem; /* Cố định chiều cao. */
+  margin-top: -.31rem; /* Dịch núm lên nửa phần chiều cao vượt quá rãnh. */
+  border: 2px solid var(--accent); /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  background: #fff; /* Tô nền màu trắng. */
+}
+
+/* Đặt núm Firefox là hình tròn trắng có viền tím. */
+.webcam-quick-rank input::-moz-range-thumb {
+  width: .75rem; /* Cố định chiều rộng. */
+  height: .75rem; /* Cố định chiều cao. */
+  border: 2px solid var(--accent); /* Vẽ viền liền quanh bốn cạnh. */
+  border-radius: 50%; /* Biến ô vuông thành hình tròn. */
+  background: #fff; /* Tô nền màu trắng. */
+}
+
+/* Cho biểu đồ trải hết hai cột với chiều cao từ 4,5 đến 7rem. */
+.webcam-quick-chart {
+  display: block; /* Đặt thành khối riêng trên một hàng. */
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
+  height: clamp(4.5rem, 10vw, 7rem); /* Co giãn theo chiều rộng màn hình trong giới hạn đã đặt. */
+}
+
+/* Đặt chú giải bên dưới biểu đồ trên toàn chiều ngang. */
+.webcam-quick-rank .webcam-quick-chart-note {
+  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
+}
+
+/* Giới hạn cuối cùng là 30% chiều cao màn hình, ghi đè mức 41vh ở trên. */
+.webcam-quick-frames canvas {
+  max-height: 30vh; /* Giới hạn chiều cao theo tỷ lệ chiều cao màn hình. */
+}
+
+/* Đẩy thang màu sang phải tiêu đề nhiệt đồ và căn giữa hai giá trị mốc. */
+.webcam-heat-key {
+  display: inline-flex; /* Giữ nhóm trên dòng chữ và dùng Flexbox bên trong. */
+  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
+  gap: .25rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+  float: right; /* Đưa thang màu sang mép phải. */
+  font-size: .72rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+  font-weight: 500; /* Tăng độ đậm so với chữ thường có trọng số 400. */
+  color: var(--muted); /* Dùng màu chữ phụ. */
+}
+
+/* Tạo dải màu từ xanh sang đỏ tương ứng với độ lớn phần dư. */
+.webcam-heat-key span {
+  width: clamp(1.5rem, 8vw, 6rem); /* Đặt độ dài thang theo màn hình, từ 1,5 đến 6rem. */
+  height: .35rem; /* Cố định chiều cao. */
+  background: linear-gradient(90deg, #1c275c, #365bab, #e7be2a, #f46e26, #d92735); /* Chuyển từ xanh sang đỏ theo cường độ phần dư. */
+}
