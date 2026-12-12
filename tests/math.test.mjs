@@ -181,3 +181,31 @@ test('kiểm tra kích thước và số hữu hạn', () => {
   // Chiếu lên cơ sở ba hàng cần vectơ dài 3.
   assert.throws(() => project(svd(book, 3, 2), [1], 1), RangeError);
 });
+
+// σ cuối còn dương trong bài toán đã co giãn nhưng mất khi đổi về đơn vị ban đầu.
+test('hạng số loại giá trị kỳ dị bị làm tròn về 0 sau khôi phục scale', () => {
+  const a = [1, 1, 0, 1, 1, 1, 0, 1, 1];
+  assert.equal(svd(a, 3, 3).rank, 3);
+
+  const f = svd(a.map(value => value * Number.MIN_VALUE), 3, 3);
+  assert.equal(f.rank, 2);
+  assert.deepEqual(f.s, Float64Array.of(2 * Number.MIN_VALUE, Number.MIN_VALUE, 0));
+  checkColumns(f.U, 3, 3);
+  checkColumns(transpose(f.Vt, 3, 3), 3, 3);
+});
+
+// Bình phương chuẩn cột nhỏ bị làm tròn về 0, nên Jacobi có thể dùng hết 26 lượt.
+test('vẫn trả phân rã khi Jacobi dùng hết lượt trên cột cực nhỏ', () => {
+  const a = [-4, -3e-164, 2, -2e-164, 3, -3e-164];
+  const f = svd(a, 3, 2);
+  assert.equal(f.rank, 1);
+  near(f.s[0], Math.sqrt(29));
+  assert.equal(f.s[1], 0);
+  compare(reconstruct(f, f.p), a);
+  checkColumns(f.U, 3, 2);
+  checkColumns(transpose(f.Vt, 2, 2), 2, 2);
+});
+
+test('báo lỗi khi giá trị kỳ dị khôi phục vượt miền hữu hạn', () => {
+  assert.throws(() => svd([Number.MAX_VALUE, Number.MAX_VALUE], 2, 1), RangeError);
+});

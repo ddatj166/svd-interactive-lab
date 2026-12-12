@@ -1,139 +1,178 @@
-// svd() dùng chung cho nén ảnh và học nền webcam. Hai ứng dụng dùng kết quả
-// theo cách khác nhau trong low-rank.mjs: reconstruct() dựng Aₖ, project() chiếu lên Uₖ.
-
-// SVD Jacobi một phía, dạng rút gọn A ≈ U diag(s) Vᵀ, p = min(rows, cols).
-// Xoay trực tiếp các cột để tránh bình phương số điều kiện khi lập AᵀA.
-// Đầu vào và kết quả lưu theo hàng: U có rows × p ô, s có p ô, Vt có p × cols ô.
+// SVD rút gọn A ≈ U diag(s) Vᵀ, với p = min(rows, cols).
+// Đầu vào và kết quả lưu theo hàng. Jacobi lưu B và V theo cột để đọc liên tiếp.
 export function svd(data, rows, cols) {
+  // 1–3. Chuẩn bị B = A/scale hoặc Aᵀ/scale và khởi tạo V = Iₚ.
+  const { B, height, p, scale, transposed } = prepareMatrix(data, rows, cols);
+  const V = new Float64Array(p * p);
+  for (let j = 0; j < p; j++) V[j * p + j] = 1;
+
+  // 4. Xoay B ← BJ và V ← VJ. Ma trận 0 đã có các cột trực giao.
+  if (scale !== 0) oneSidedJacobi(B, V, height, p);
+
+  // 5–9. Tính σⱼ = ‖B[:,j]‖₂, sắp giảm dần và xác định hạng số.
+  const sigma = columnNorms(B, height, p);
+  const order = sortSingularTriplets(sigma);
+  const rank = numericalRank(sigma, order, height, scale);
+
+  // 10–14. Lấy uⱼ = B[:,j]/σⱼ, điền các hướng ứng với 0, rồi trả σ về đơn vị của A.
+  const U = normalizeColumns(B, height, p, sigma, order, rank);
+  if (rank < p) completeBasis(U, height, p, rank);
+  const s = restoreSingularValues(sigma, order, scale, rank);
+
+  // 15. Trả các thừa số theo chiều và bố cục của ma trận ban đầu.
+  return restoreOrientation(U, V, s, order, rank, rows, cols, transposed);
+}
+
+// Jacobi 1–17. Mỗi lượt xét toàn bộ cặp cột vì lần xoay sau có thể ảnh hưởng cặp trước.
+function oneSidedJacobi(B, V, height, p) {
+  const tolerance = 8 * Number.EPSILON;
+  const maxSweeps = Math.max(26, 6 * Math.ceil(Math.log2(p)));
+
+  for (let sweep = 0; sweep < maxSweeps; sweep++) {
+    let changed = false;
+    for (let j = 0; j < p - 1; j++) {
+      for (let k = j + 1; k < p; k++) {
+        const aOffset = j * height;
+        const bOffset = k * height;
+        let alpha = 0;
+        let beta = 0;
+        let gamma = 0;
+
+        // Jacobi 4–8. Tính aᵀa, bᵀb và aᵀb trong một lượt đọc hai cột.
+        for (let i = 0; i < height; i++) {
+          const a = B[aOffset + i];
+          const b = B[bOffset + i];
+          alpha += a * a;
+          beta += b * b;
+          gamma += a * b;
+        }
+
+        // Jacobi 9–11. Kiểm tra |aᵀb| ≤ tolerance · ‖a‖₂ · ‖b‖₂.
+        if (Math.abs(gamma) <= tolerance * Math.sqrt(alpha) * Math.sqrt(beta)) continue;
+
+        // Jacobi 12–15. Áp dụng cùng một phép xoay cho B và V nếu t khác 0.
+        const t = jacobiTangent(alpha, beta, gamma);
+        if (t === 0) continue;
+        // Xoay 3–5. c = 1/√(1 + t²), s = ct.
+        const c = 1 / Math.hypot(1, t);
+        const s = c * t;
+        rotateColumns(B, aOffset, bOffset, height, c, s);
+        rotateColumns(V, j * p, k * p, p, c, s);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+  }
+  // Khi hết lượt, giữ trạng thái B và V hiện tại như trước. Các cột B có thể còn lệch trực giao.
+}
+
+// Xoay 1–2. Giải t² + 2τt − 1 = 0 với |t| ≤ 1.
+function jacobiTangent(alpha, beta, gamma) {
+  const tau = (beta - alpha) / (2 * gamma);
+  const sign = tau < 0 ? -1 : 1;
+  return sign / (Math.abs(tau) + Math.hypot(1, tau));
+}
+
+function rotateColumns(M, aOffset, bOffset, rows, c, s) {
+  // Cập nhật 1–6. a′ = ca − sb và b′ = sa + cb dùng cùng cặp tọa độ cũ.
+  for (let i = 0; i < rows; i++) {
+    const a = M[aOffset + i];
+    const b = M[bOffset + i];
+    M[aOffset + i] = c * a - s * b;
+    M[bOffset + i] = s * a + c * b;
+  }
+}
+
+function prepareMatrix(data, rows, cols) {
   if (!Number.isSafeInteger(rows) || !Number.isSafeInteger(cols) ||
       rows < 1 || cols < 1 || data.length !== rows * cols) {
     throw new RangeError('Kích thước ma trận không hợp lệ.');
   }
 
-  // 1. Co giãn về [−1, 1] trước khi tính tích vô hướng để hạn chế tràn số.
+  // B chia cho max |aᵢⱼ| để nằm trong [−1, 1] và hạn chế tràn số.
   let scale = 0;
   for (const value of data) {
     if (!Number.isFinite(value)) throw new RangeError('Ma trận phải gồm các số thực hữu hạn.');
     scale = Math.max(scale, Math.abs(value));
   }
 
-  // Xoay các cột của A hoặc Aᵀ, chọn chiều có ít cột hơn để giảm số cặp phải xét.
+  // Dùng Aᵀ cho ma trận ngang để Jacobi xét ít cặp cột hơn.
   const transposed = rows < cols;
   const height = Math.max(rows, cols);
   const p = Math.min(rows, cols);
-  const columns = new Float64Array(height * p);
-  const rightColumns = new Float64Array(p * p);
-
-  // Bắt đầu với V = I. Cả B và V lưu theo cột để mỗi vectơ nằm liền nhau.
-  for (let j = 0; j < p; j++) rightColumns[j * p + j] = 1;
+  const B = new Float64Array(height * p);
   if (scale !== 0) {
     for (let j = 0; j < p; j++) {
       for (let i = 0; i < height; i++) {
-        // B[i,j] lấy từ A[j,i] nếu chuyển vị, từ A[i,j] nếu giữ nguyên.
-        columns[j * height + i] = (transposed ? data[j * cols + i] : data[i * cols + j]) / scale;
+        const source = transposed ? j * cols + i : i * cols + j;
+        B[j * height + i] = data[source] / scale;
       }
     }
-    // 2. Xoay cặp cột đến khi B·V gần trực giao, đồng thời tích lũy các phép xoay vào V.
-    orthogonalize(columns, height, p, rightColumns);
   }
+  return { B, height, p, scale, transposed };
+}
 
-  // 3. Chuẩn cột cho σ của bài toán đã co giãn. Sắp chỉ số để giữ đúng cặp u, v.
-  const norms = new Float64Array(p);
+function columnNorms(B, height, p) {
+  const sigma = new Float64Array(p);
   for (let j = 0; j < p; j++) {
     let square = 0;
-    for (let i = 0; i < height; i++) square += columns[j * height + i] ** 2;
-    norms[j] = Math.sqrt(square);
+    for (let i = 0; i < height; i++) square += B[j * height + i] ** 2;
+    sigma[j] = Math.sqrt(square);
   }
-  const order = Array.from({ length: p }, (_, j) => j).sort((a, b) => norms[b] - norms[a]);
+  return sigma;
+}
 
-  const s = new Float64Array(p);
-  const left = new Float64Array(height * p);
-  const rightFactor = new Float64Array(p * p);
-  const cutoff = Number.EPSILON * height * norms[order[0]];
+// Dùng chung hoán vị cho σ, B và V để giữ đúng bộ ba mà không sao chép các ma trận.
+function sortSingularTriplets(sigma) {
+  return Array.from({ length: sigma.length }, (_, j) => j).sort((a, b) => sigma[b] - sigma[a]);
+}
+
+function numericalRank(sigma, order, height, scale) {
+  const cutoff = Number.EPSILON * height * sigma[order[0]];
   let rank = 0;
-
-  for (let k = 0; k < p; k++) {
-    const j = order[k];
-    // Ghi vⱼ thẳng vào kết quả: cột k của U nếu phân rã Aᵀ, hàng k của Vᵀ nếu phân rã A.
-    const offset = j * p;
-    if (transposed) {
-      for (let i = 0; i < p; i++) rightFactor[i * p + k] = rightColumns[offset + i];
-    } else {
-      rightFactor.set(rightColumns.subarray(offset, offset + p), k * p);
-    }
-    if (norms[j] <= cutoff) continue;
-
-    // Khôi phục đơn vị của σ. Giá trị quá nhỏ có thể làm tròn về 0.
-    s[k] = norms[j] * scale;
-    if (!Number.isFinite(s[k])) throw new RangeError('Giá trị kỳ dị vượt miền số hữu hạn.');
-    if (s[k] === 0) continue;
+  for (const j of order) {
+    // Cả hai điều kiện đều đơn điệu theo σ đã sắp. Các thành phần còn lại có σ = 0 ở đầu ra.
+    if (sigma[j] <= cutoff) break;
+    const restored = sigma[j] * scale;
+    if (!Number.isFinite(restored)) throw new RangeError('Giá trị kỳ dị vượt miền số hữu hạn.');
+    if (restored === 0) break;
     rank++;
-
-    // uₖ = (B·vⱼ) / ‖B·vⱼ‖. Cột k của U được ghi theo hàng với bước p.
-    for (let i = 0; i < height; i++) left[i * p + k] = columns[j * height + i] / norms[j];
   }
-
-  // 4. Điền các hướng trực chuẩn ứng với σ = 0, chúng đóng góp 0 vào A.
-  if (rank < p) completeBasis(left, height, p, rank);
-  if (transposed) {
-    // Nếu Aᵀ = U′ΣV′ᵀ thì A = V′ΣU′ᵀ, nên đổi vai hai hệ vectơ.
-    return { rows, cols, p, s, rank, U: rightFactor, Vt: transpose(left, height, p) };
-  }
-  return { rows, cols, p, s, rank, U: left, Vt: rightFactor };
+  return rank;
 }
 
-// Mỗi lượt Jacobi xét tất cả cặp cột. Xoay một cặp có thể làm cặp trước lệch lại.
-function orthogonalize(columns, height, width, rightColumns) {
-  const tolerance = 8 * Number.EPSILON;
-  const maxSweeps = Math.max(26, 6 * Math.ceil(Math.log2(width)));
+function normalizeColumns(B, height, p, sigma, order, rank) {
+  const U = new Float64Array(height * p);
+  for (let k = 0; k < rank; k++) {
+    const j = order[k];
+    for (let i = 0; i < height; i++) U[i * p + k] = B[j * height + i] / sigma[j];
+  }
+  return U;
+}
 
-  for (let sweep = 0; sweep < maxSweeps; sweep++) {
-    let changed = false;
-    for (let j = 0; j < width - 1; j++) {
-      for (let k = j + 1; k < width; k++) {
-        const aOffset = j * height;
-        const bOffset = k * height;
-        let aa = 0;
-        let bb = 0;
-        let ab = 0;
+function restoreSingularValues(sigma, order, scale, rank) {
+  const s = new Float64Array(sigma.length);
+  for (let k = 0; k < rank; k++) s[k] = sigma[order[k]] * scale;
+  return s;
+}
 
-        // Tính đồng thời aᵀa, bᵀb và aᵀb trong một lượt đọc hai cột.
-        for (let i = 0; i < height; i++) {
-          const a = columns[aOffset + i];
-          const b = columns[bOffset + i];
-          aa += a * a;
-          bb += b * b;
-          ab += a * b;
-        }
-
-        // Bỏ qua cặp gần vuông góc theo |cos θ|, kể cả khi có cột 0.
-        if (Math.abs(ab) <= tolerance * Math.sqrt(aa) * Math.sqrt(bb)) continue;
-
-        // Với t = tan φ, điều kiện a′ᵀb′ = 0 cho t² + 2·ratio·t − 1 = 0.
-        // Dạng nghịch đảo cho nghiệm |t| ≤ 1 và tránh trừ hai số lớn gần bằng nhau.
-        const ratio = (bb - aa) / (2 * ab);
-        const t = (ratio < 0 ? -1 : 1) / (Math.abs(ratio) + Math.hypot(1, ratio));
-        if (t === 0) continue;
-        const cosine = 1 / Math.hypot(1, t);
-        const sine = cosine * t;
-
-        rotatePair(columns, aOffset, bOffset, height, cosine, sine);
-        rotatePair(rightColumns, j * width, k * width, width, cosine, sine);
-        changed = true;
-      }
+function restoreOrientation(U, V, s, order, rank, rows, cols, transposed) {
+  const p = s.length;
+  const rightFactor = new Float64Array(p * p);
+  for (let k = 0; k < p; k++) {
+    const offset = order[k] * p;
+    if (transposed) {
+      for (let i = 0; i < p; i++) rightFactor[i * p + k] = V[offset + i];
+    } else {
+      rightFactor.set(V.subarray(offset, offset + p), k * p);
     }
-    if (!changed) return;
   }
-}
 
-// Xoay tại chỗ. Cả hai cột mới phải dùng cặp tọa độ cũ a và b.
-function rotatePair(values, aOffset, bOffset, count, cosine, sine) {
-  for (let i = 0; i < count; i++) {
-    const a = values[aOffset + i];
-    const b = values[bOffset + i];
-    values[aOffset + i] = cosine * a - sine * b;
-    values[bOffset + i] = sine * a + cosine * b;
+  // Aᵀ ≈ U′ΣV′ᵀ suy ra A ≈ V′ΣU′ᵀ. Đổi vai hai hệ vectơ khi đã làm việc với Aᵀ.
+  if (transposed) {
+    return { rows, cols, p, s, rank, U: rightFactor, Vt: transpose(U, cols, p) };
   }
+  return { rows, cols, p, s, rank, U, Vt: rightFactor };
 }
 
 // Điền các cột còn thiếu bằng Gram–Schmidt. Mỗi hàng dài stride,
