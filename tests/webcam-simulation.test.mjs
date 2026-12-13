@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 // Khai báo từng ca kiểm thử với Node.js.
 import {test} from 'node:test';
 // Lấy danh sách kịch bản và bộ sinh khung hình giả lập.
-import {simulationFrame, simulationPresets, studyConfig, studyFrame, toVector} from '../src/webcam/webcam-simulation.mjs';
+import {simulationFrame, simulationPresets} from './fixtures/simulation.mjs';
+import {studyConfig, studyFrame, toVector} from '../src/webcam/webcam-simulation.mjs';
 import {decodeStudyBackground, studyBackgroundUrl} from '../src/webcam/study-background.mjs';
 // Dùng đúng hàm học nền và tách vật thể của Worker.
 import {learnBackground, separateBackground} from '../src/webcam/webcam-worker.mjs';

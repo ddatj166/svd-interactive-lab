@@ -13,13 +13,6 @@
   margin-top: 0; /* Bỏ lề ngoài phía trên. */
 }
 
-/* Tách nhóm lựa chọn mới bằng khoảng trống phía trên. */
-.image-controls h4 {
-  margin: 1.25rem 0 .4rem; /* Đặt lề trên, hai bên rồi dưới. */
-  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
-  letter-spacing: .015em; /* Tăng nhẹ khoảng cách giữa các chữ. */
-}
-
 /* Xếp nhãn trên ô nhập và cho cả cụm co theo cột. */
 .image-lab .image-field {
   display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
@@ -138,14 +131,6 @@
   background-color: #383e37; /* Tô lớp nền sau ảnh. */
 }
 
-/* Dùng bốn góc màu xen kẽ để tạo nền ô vuông nhận diện vùng trong suốt. */
-.image-pane[data-pane="result"] .image-canvas-wrap,
-.image-wipe {
-  background-color: #faf8f2; /* Tô lớp nền sau ảnh. */
-  background-image: conic-gradient(#d7d9d0 25%, transparent 0 50%, #d7d9d0 0 75%, transparent 0); /* Ghép bốn phần tư hình tròn xen kẽ màu và trong suốt. */
-  background-size: 16px 16px; /* Lặp mẫu theo ô vuông 16px. */
-}
-
 /* Nhân bề rộng khung với hệ số Zoom, giữ tỷ lệ ảnh và cho phép ảnh vượt khung. */
 .image-pane canvas {
   display: block; /* Đặt thành khối riêng trên một hàng. */
@@ -189,15 +174,6 @@
 /* Thu nhỏ nhãn chỉ số để làm nổi bật giá trị. */
 .image-metrics .metric span {
   font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
-}
-
-/* Canh dấu tích và phần chữ cạnh nhau dưới nhóm điều khiển. */
-.image-check {
-  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
-  gap: .45rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
-  align-items: center; /* Căn giữa các phần tử theo trục phụ. */
-  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
-  font-size: .85rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
 }
 
 /* Căn giữa biểu đồ và giữ tỷ lệ khi thu nhỏ theo bề rộng khung. */
@@ -383,7 +359,7 @@
 }
 
 /* Dùng bảng màu chung cho hộp chọn nằm trong bảng phổ. */
-.image-spectrum .image-plot-controls select {
+.image-inspector .image-plot-controls select {
   background: var(--paper); /* Tô nền màu trắng của bảng. */
   border-color: var(--line); /* Đổi màu viền và giữ nguyên độ dày. */
   color: var(--ink); /* Dùng màu chữ chính. */
@@ -422,46 +398,6 @@
   background: rgb(39 124 100 / var(--heat, 0)); /* Lấy độ đậm từ --heat, mặc định trong suốt. */
 }
 
-/* Giới hạn khung so ảnh, cắt phần tràn và làm mốc định vị cho hai lớp ảnh. */
-.image-wipe {
-  position: relative; /* Làm mốc cho phần tử con đặt vị trí tuyệt đối. */
-  width: min(100%, 460px); /* Co theo cột, tối đa 460px. */
-  margin: .7rem auto; /* Căn giữa theo chiều ngang và chừa lề trên dưới. */
-  overflow: hidden; /* Cắt nội dung vượt khỏi biên khung. */
-  border-radius: .4rem; /* Bo đều bốn góc. */
-}
-
-/* Cho hai ảnh cùng bề rộng và cùng gốc hiển thị. */
-.image-wipe canvas {
-  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
-  height: auto; /* Cho chiều cao tự điều chỉnh theo nội dung. */
-  display: block; /* Đặt thành khối riêng trên một hàng. */
-  border: 0; /* Bỏ đường viền mặc định. */
-  border-radius: 0; /* Giữ góc vuông. */
-}
-
-/* Chồng ảnh thứ hai và cắt từ bên trái theo vị trí thanh chia. */
-.image-wipe canvas + canvas {
-  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
-  inset: 0; /* Đặt cả bốn mép sát khung bao. */
-  clip-path: inset(0 0 0 var(--wipe, 50%)); /* Cắt mép trái theo biến --wipe, mặc định ở giữa ảnh. */
-}
-
-/* Vẽ vạch trắng đúng tại ranh giới giữa hai ảnh. */
-.image-wipe::after {
-  content: ''; /* Tạo phần tử giả rỗng để có thể vẽ bằng CSS. */
-  position: absolute; /* Định vị độc lập với dòng nội dung chính. */
-  height: 100%; /* Phủ hết chiều cao của khung. */
-  top: 0; /* Bắt đầu từ mép trên của khung cha. */
-  left: var(--wipe, 50%); /* Dịch tới vị trí thanh chia, mặc định ở giữa ảnh. */
-  border-left: 2px solid white; /* Vẽ vạch dọc tại mép trái. */
-}
-
-/* Tách vùng so sánh khỏi phần trên và dưới. */
-.image-comparison {
-  margin: .8rem 0; /* Đặt lề dọc trước, lề ngang sau. */
-}
-
 /* Điều chỉnh ô nhập ma trận khi màn hình rộng tối đa 620px. */
 @media (max-width: 620px) {
   /* Chia phần điều khiển ma trận thành hai cột bằng nhau. */
@@ -478,12 +414,6 @@
 /* Dùng sắc nâu cho số âm, giữ cách tính độ đậm theo độ lớn. */
 .image-inspector td.image-negative {
   background: rgb(169 90 59 / var(--heat, 0)); /* Lấy độ đậm từ --heat, mặc định trong suốt. */
-}
-
-/* Giảm cỡ tiêu đề từng nhóm ảnh so sánh hạng. */
-.image-rank-comparison h3 {
-  margin: 1rem 0 .5rem; /* Đặt lề trên, hai bên rồi dưới. */
-  font-size: .9rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
 }
 
 /* Quy ước màu âm, bằng 0 và dương cho các thành phần hạng một. */
@@ -724,15 +654,8 @@
   font-size: .83rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
 }
 
-/* Dùng đường kẻ và khoảng đệm để phân biệt tùy chọn biểu đồ. */
-.image-compression .image-plot-options {
-  margin-top: .85rem; /* Chừa lề ngoài phía trên. */
-  border-top: 1px solid var(--line); /* Kẻ đường phân cách phía trên. */
-  padding-top: .7rem; /* Tạo khoảng đệm bên trong phía trên. */
-}
-
 /* Dùng chữ tím đậm cho tiêu đề tùy chọn. */
-.image-compression .image-plot-options summary {
+.image-compression .image-inspector summary {
   color: var(--accent-dark); /* Dùng màu tím đậm. */
   font-size: .87rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
 }

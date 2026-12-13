@@ -6,47 +6,6 @@ import { reconstruct } from '../low-rank.mjs';
 // Chặn cường độ trong miền hiển thị 8 bit từ 0 đến 255.
 const clip = value => Math.min(255, Math.max(0, value));
 
-// Tạo bộ sinh nhiễu có thể lặp lại bằng cùng một hạt giống.
-function randomSource(seed) {
-  // Đọc hạt giống dưới dạng số nguyên 32 bit không dấu.
-  let state = seed >>> 0;
-  // Mỗi lần gọi hàm trả về sẽ tạo thêm một mẫu.
-  return () => {
-    // Tăng trạng thái và giữ lại 32 bit thấp.
-    state = (state + 0x6d2b79f5) >>> 0;
-    // Trộn các bit bằng phép XOR, dịch phải và nhân số nguyên.
-    let bits = Math.imul(state ^ (state >>> 15), 1 | state);
-    // Trộn lần nữa để phân tán ảnh hưởng của các bit đầu vào.
-    bits ^= bits + Math.imul(bits ^ (bits >>> 7), 61 | bits);
-    // Chia cho 2³² để kết quả thuộc [0, 1).
-    return ((bits ^ (bits >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Hàm hỗ trợ kiểm thử khử nhiễu trên từng kênh ảnh.
-function perturb(channels, options) {
-  // Khởi tạo dãy mẫu từ cấu hình thí nghiệm.
-  const random = randomSource(options.seed);
-  // Tạo mảng số thực mới cho từng kênh, giữ nguyên ảnh sạch.
-  return channels.map(channel => Float64Array.from(channel, value => {
-    // Rút một mẫu ngẫu nhiên cho giá trị hiện tại.
-    const sample = random();
-    // Nhiễu xung thay một số điểm bằng cực đen hoặc cực trắng.
-    if (options.noise === 'impulse') {
-      // Chọn điểm theo tỉ lệ phần trăm rồi chọn 0 hoặc 255 với xác suất bằng nhau.
-      return sample < options.amount / 100 ? (random() < 0.5 ? 0 : 255) : value;
-    }
-    // Hai loại nhiễu cộng dùng quy luật tạo biên độ khác nhau.
-    const amplitude = options.noise === 'uniform'
-      // Đổi phân phối đều từ [0, 1) sang [−1, 1).
-      ? 2 * sample - 1
-      // Biến đổi Box–Muller tạo mẫu chuẩn, chặn đầu vào log để tránh log(0).
-      : Math.sqrt(-2 * Math.log(Math.max(sample, 1e-12))) * Math.cos(2 * Math.PI * random());
-    // Nhân với mức nhiễu rồi giới hạn kết quả về miền hiển thị.
-    return clip(value + options.amount * amplitude);
-  }));
-}
-
 // ĐẦU VÀO — Tách RGBA thành một ma trận xám hoặc ba ma trận R, G, B.
 function split(frame, rgb) {
   // Lấy chiều rộng, chiều cao và mảng byte của ảnh.
@@ -71,43 +30,17 @@ function split(frame, rgb) {
 }
 
 // ĐẦU RA — Ghép các kênh thành mảng byte RGBA cho Canvas.
-function frameImage(channels, width, height, alpha) {
+function frameImage(channels, width, height) {
   // Dùng mảng tự làm tròn và chặn giá trị trong [0, 255].
   const result = new Uint8ClampedArray(width * height * 4);
   // Xử lý từng điểm ảnh theo thứ tự hàng.
   for (let p = 0; p < width * height; p++) {
     // Với một kênh, c % 1 luôn bằng 0 nên R, G, B nhận cùng mức xám.
     for (let c = 0; c < 3; c++) result[4 * p + c] = channels[c % channels.length][p];
-    // Byte thứ tư là độ đục, mặc định 255 nếu thiếu mặt nạ.
-    result[4 * p + 3] = alpha ? alpha[p] : 255;
+    // Ảnh nén luôn có độ đục tối đa.
+    result[4 * p + 3] = 255;
   }
   // Trả mảng có bốn byte cho mỗi điểm.
-  return result;
-}
-
-// Ghép kênh c của chuỗi ảnh thành ma trận có mỗi cột là một khung.
-function sequenceMatrix(frames, c, pixels) {
-  // Số hàng bằng số điểm ảnh, số cột bằng số khung.
-  const result = new Float64Array(pixels * frames.length);
-  // Cố định một vị trí không gian.
-  for (let p = 0; p < pixels; p++) {
-    // Đưa giá trị ở thời điểm t vào ô [p,t] theo thứ tự lưu từng hàng.
-    for (let t = 0; t < frames.length; t++) result[p * frames.length + t] = frames[t][c][p];
-  }
-  // Trả ma trận không gian × thời gian.
-  return result;
-}
-
-// Dựng một cột của ma trận chuỗi mà không tính các khung còn lại.
-function approximateFrame(f, k, frame) {
-  // Mỗi hàng trả về một cường độ điểm ảnh.
-  const result = new Float64Array(f.rows);
-  // Tính lần lượt từng điểm p của khung đã chọn.
-  for (let p = 0; p < f.rows; p++) {
-    // Cộng σᵢ U[p,i] Vᵀ[i,frame] với i từ 0 đến k−1.
-    for (let i = 0; i < k; i++) result[p] += f.U[p * f.p + i] * f.s[i] * f.Vt[i * f.cols + frame];
-  }
-  // Trả vectơ ảnh của riêng thời điểm frame.
   return result;
 }
 
@@ -286,63 +219,31 @@ function squaredEnergy(factors, ks) {
 }
 
 // BƯỚC 1 — Chuẩn bị dữ liệu và phân rã khi đầu vào thay đổi.
-export function prepareImages({frames, kind, sequence, color, noise}) {
-  // Dùng kích thước khung đầu làm kích thước chung.
+export function prepareImages({frames, color}) {
   const {width, height} = frames[0];
-  // Tách riêng từng khung thành một hoặc ba kênh.
-  const channelFrames = frames.map(frame => split(frame, color === 'rgb'));
-  // Giữ ảnh sạch làm mốc nếu thí nghiệm có thêm nhiễu.
-  const clean = kind === 'denoise' && noise.enabled ? channelFrames[0] : null;
-  // Tạo bản nhiễu để đưa vào phép phân rã.
-  if (clean) channelFrames[0] = perturb(clean, noise);
-  // Chọn cách tổ chức ma trận tùy theo ảnh đơn hay chuỗi ảnh.
-  const matrices = sequence
-    // Với chuỗi, tạo một ma trận điểm ảnh × thời gian cho mỗi kênh.
-    ? channelFrames[0].map((_, channel) => sequenceMatrix(channelFrames, channel, width * height))
-    // Với ảnh đơn, dùng trực tiếp ma trận độ sáng của từng kênh.
-    : channelFrames[0];
-  // Số hàng là số điểm của một khung hoặc chiều cao ảnh đơn.
-  const rows = sequence ? width * height : height;
-  // Số cột là số khung hoặc chiều rộng ảnh đơn.
-  const cols = sequence ? frames.length : width;
-  // GỌI SVD — Mỗi ma trận A được tách thành U, dãy σ và Vᵀ đúng một lần ở đây.
-  const factors = matrices.map(matrix => svd(matrix, rows, cols));
-  // Khởi tạo danh sách so sánh các hạng trong bài thử nhiễu.
-  let comparison = [];
-  // Chỉ đánh giá nhiễu nếu có mốc ảnh sạch.
-  if (clean) {
-    // Số thành phần tối đa là min(rows,cols).
-    const max = factors[0].p;
-    // Chọn các mốc 2, 12 và hạng tối đa, loại trùng khi ảnh nhỏ.
-    const testedRanks = [...new Set([Math.min(2, max), Math.min(12, max), max])];
-    // Tính chỉ số chất lượng cho từng mốc.
-    comparison = testedRanks.map(k => ({
-      // Ở hạng tối đa dùng ảnh có nhiễu trực tiếp, các mốc khác dựng lại từ SVD.
-      k, ...scores(clean, k === max ? channelFrames[0] : factors.map(f => reconstruct(f, k))),
-    }));
+  const matrices = split(frames[0], color === 'rgb');
+  // Mỗi kênh được phân rã một lần và lưu trong Worker.
+  const factors = matrices.map(matrix => svd(matrix, height, width));
+
+  // MSE trước lượng tử hóa là tổng σᵢ² bị bỏ qua trên mọi kênh chia cho số mẫu.
+  // Tính một lần từ cuối phổ vì đường cong không phụ thuộc vào k đang chọn.
+  const curve = new Float64Array(factors[0].p + 1);
+  const sampleCount = width * height * factors.length;
+  for (let k = curve.length - 2; k >= 0; k--) {
+    let omitted = 0;
+    for (const f of factors) omitted += f.s[k] ** 2;
+    curve[k] = curve[k + 1] + omitted / sampleCount;
   }
-  // Khi có ảnh sạch, tính thêm phổ của nó để đối chiếu.
-  const cleanSpectra = clean ? clean.map(matrix => svd(matrix, height, width).s) : null;
-  // Giữ dữ liệu và phân rã trong Worker để tái sử dụng khi kéo thanh k.
-  return {frames, kind, sequence, width, height, channelFrames, clean, cleanSpectra, matrices, factors, comparison};
+  return {width, height, matrices, factors, curve};
 }
 
 // BƯỚC 2 — Dựng kết quả từ các thừa số đã lưu khi tham số hiển thị đổi.
 export function renderImages(model, parameters) {
-  // Lấy các ma trận, phân rã và dữ liệu đối chiếu từ bước chuẩn bị.
-  const {frames, kind, sequence, width, height, channelFrames, clean, cleanSpectra, matrices, factors, comparison} = model;
-  // Chặn chỉ số khung trong khoảng hợp lệ.
-  const frame = Math.max(0, Math.min(frames.length - 1, parameters.frame));
-  // Chọn các kênh của khung cần hiển thị.
-  const actual = channelFrames[frame];
+  const {width, height, matrices, factors, curve} = model;
   // Giới hạn k từng kênh theo số thành phần tối đa.
   let ks = factors.map(f => Math.min(f.p, Math.max(0, parameters.rank)));
-  // Quy tắc ngưỡng chọn theo độ lớn từng giá trị kỳ dị.
-  if (parameters.rule === 'sigma') {
-    // Đếm số σ vượt ngưỡng riêng trên mỗi kênh.
-    ks = factors.map(f => Array.from(f.s).filter(value => value > parameters.sigma).length);
   // Quy tắc năng lượng tìm k chung nhỏ nhất đạt tỉ lệ yêu cầu.
-  } else if (parameters.rule === 'energy') {
+  if (parameters.rule === 'energy') {
     // Đo tổng năng lượng mọi hướng, kể cả phần bị bỏ.
     const {total} = squaredEnergy(factors, ks);
     // Đổi phần trăm mục tiêu thành tổng bình phương cần giữ.
@@ -366,143 +267,61 @@ export function renderImages(model, parameters) {
     ks = factors.map(() => k);
   }
   // DỰNG ẢNH — Xấp xỉ từng kênh bằng k thành phần đầu.
-  const fit = factors.map((f, i) => sequence
-    // Với chuỗi, chỉ dựng cột ứng với thời điểm được chọn.
-    ? approximateFrame(f, ks[i], frame)
-    // Với ảnh đơn, dựng Aₖ = UₖΣₖVₖᵀ cho toàn bộ ma trận điểm ảnh.
-    : reconstruct(f, ks[i]));
+  const fit = factors.map((f, i) => reconstruct(f, ks[i]));
   // Xác định số vị trí không gian trong một khung.
   const pixels = width * height;
-  // Lưu độ lớn sai số cho mỗi điểm ảnh.
-  const residual = new Float64Array(pixels);
-  // Lưu thêm sai số trung bình có dấu.
-  const signed = new Float64Array(pixels);
+  const error = new Float64Array(pixels);
   // So sánh ảnh đầu vào và ảnh dựng tại cùng vị trí.
   for (let p = 0; p < pixels; p++) {
     // Tổng bình phương sai số qua các kênh của điểm p.
     let sumSquare = 0;
-    // Tổng có dấu cho phép thấy chiều tăng hoặc giảm độ sáng.
-    let sum = 0;
     // Duyệt từng kênh xám hoặc màu.
-    for (let c = 0; c < actual.length; c++) {
+    for (let c = 0; c < matrices.length; c++) {
       // Hiệu có dấu bằng giá trị thực trừ giá trị xấp xỉ.
-      const difference = actual[c][p] - fit[c][p];
+      const difference = matrices[c][p] - fit[c][p];
       // Đóng góp của kênh vào bình phương sai số.
       sumSquare += difference ** 2;
-      // Cộng sai số có dấu vào tổng.
-      sum += difference;
     }
-    // Lấy RMS để chênh lệch màu không bị triệt tiêu.
-    residual[p] = Math.sqrt(sumSquare / actual.length);
-    // Lấy trung bình số học để giữ thông tin về dấu.
-    signed[p] = sum / actual.length;
+    // Cường độ hiển thị bằng bốn lần sai số RMS tại điểm ảnh.
+    error[p] = 4 * Math.sqrt(sumSquare / matrices.length);
   }
-  // Khuếch đại phần dư để sai khác nhỏ vẫn nhìn thấy được.
-  const gain = kind === 'background' ? 3 : 4;
-  // Chọn cách ánh xạ sai số sang mức sáng.
-  const error = parameters.signed
-    // Đặt sai số 0 ở mức 128 để hiện được cả hai dấu.
-    ? Float64Array.from(signed, v => 128 + gain * v)
-    // Với độ lớn, điểm càng sáng tương ứng sai số càng lớn.
-    : Float64Array.from(residual, v => gain * v);
-  // Dùng khung RGBA gốc khi tách nền, còn lại ghép từ các kênh đã xử lý.
-  const original = kind === 'background' ? frames[frame].data : frameImage(actual, width, height);
   // Gom các ảnh cần đưa tới Canvas.
   const panes = {
     // Ảnh trước khi xấp xỉ.
-    original,
+    original: frameImage(matrices, width, height),
     // Ảnh đã dựng bằng SVD.
     fit: frameImage(fit, width, height),
     // Ảnh biểu diễn phần dư đã khuếch đại.
     error: frameImage([error], width, height),
   };
-  // Khi xử lý nền từ chuỗi ảnh, chọn vùng có sai số lớn.
-  if (kind === 'background') {
-    // Tạo độ đục nhị phân từ ngưỡng phần dư.
-    const alpha = Uint8Array.from(residual, value => value > parameters.threshold ? 255 : 0);
-    // Hiển thị mặt nạ dưới dạng ảnh xám đen trắng.
-    panes.mask = frameImage([alpha], width, height);
-    // Sao chép ảnh để chỉnh độ trong suốt độc lập.
-    const result = new Uint8ClampedArray(original);
-    // Chỉ giữ điểm vượt ngưỡng và tôn trọng độ đục vốn có.
-    for (let p = 0; p < pixels; p++) result[4 * p + 3] = Math.min(alpha[p], original[4 * p + 3]);
-    // Lưu ảnh đã tách nền vào kết quả.
-    panes.result = result;
-  }
-  // Nếu có ảnh chuẩn, đo thêm sai số so với ảnh sạch.
-  if (clean) {
-    // Ghép ảnh sạch để hiển thị.
-    panes.clean = frameImage(clean, width, height);
-    // Cấp bộ nhớ cho nhiệt đồ sai số.
-    const fromClean = new Float64Array(pixels);
-    // Tính sai số tại từng điểm.
-    for (let p = 0; p < pixels; p++) {
-      // Khởi tạo tổng bình phương qua các kênh.
-      let sum = 0;
-      // So ảnh dựng với ảnh sạch trên từng kênh.
-      for (let c = 0; c < clean.length; c++) sum += (fit[c][p] - clean[c][p]) ** 2;
-      // Lấy RMS rồi khuếch đại bốn lần.
-      fromClean[p] = 4 * Math.sqrt(sum / clean.length);
-    }
-    // Chuyển sai số thành ảnh xám RGBA.
-    panes.cleanError = frameImage([fromClean], width, height);
-  }
   // Tính năng lượng giữ lại và năng lượng bị loại.
   const energy = squaredEnergy(factors, ks);
-  // Chuẩn bị đường cong sai số theo hạng.
-  let curve;
-  // Chỉ tính đường cong cho bài nén ảnh.
-  if (kind === 'compression') {
-    // Số thành phần của phổ mỗi kênh.
-    const length = factors[0].p;
-    // Có thêm một mốc vì k chạy từ 0 đến p.
-    curve = new Float64Array(length + 1);
-    // Số giá trị vô hướng của ảnh qua tất cả kênh.
-    const sampleCount = pixels * factors.length;
-    // Tính ngược từ hạng đầy đủ để tái sử dụng tổng phần đuôi phổ.
-    for (let k = length - 1; k >= 0; k--) {
-      // Năng lượng mất thêm khi giảm hạng từ k+1 xuống k.
-      let omittedAtRank = 0;
-      // Cộng bình phương giá trị kỳ dị bị loại trên các kênh.
-      for (const f of factors) omittedAtRank += f.s[k] ** 2;
-      // MSE trước làm tròn tại k bằng MSE tại k+1 cộng phần vừa bỏ trên mỗi giá trị.
-      curve[k] = curve[k + 1] + omittedAtRank / sampleCount;
-    }
-  }
   // Giới hạn chỉ số kênh theo kênh cuối có sẵn.
   const channel = Math.min(parameters.channel, factors.length - 1);
   // Lấy phân rã của kênh đang xem.
   const f = factors[channel];
-  // Đánh giá ảnh trước khử nhiễu nếu có ảnh sạch.
-  const metricBefore = clean ? scores(clean, actual) : null;
-  // So ảnh nén với đầu vào hoặc ảnh khử nhiễu với ảnh sạch.
-  const metricAfter = kind === 'compression' ? scores(actual, fit) : clean ? scores(clean, fit) : null;
   // Đóng gói dữ liệu đã tính để cập nhật giao diện.
   return {
-    // Kích thước, ảnh hiển thị, hạng từng kênh và số khung.
-    width, height, panes, ks, channel, maxRank: f.p, frames: frames.length,
-    // Hạng số, kích thước ma trận và phổ của kênh được chọn.
-    rank: f.rank, shape: [f.rows, f.cols], spectrum: f.s,
-    // Chỉ đọc phổ ảnh sạch khi có sẵn.
-    cleanSpectrum: cleanSpectra?.[channel],
+    // Kích thước, ảnh hiển thị và hạng từng kênh.
+    width, height, panes, ks, channel, maxRank: f.p,
+    // Hạng số và phổ của kênh được chọn.
+    rank: f.rank, spectrum: f.s,
     // Tạo nhóm ảnh hạng một nếu giao diện nén yêu cầu chỉ số bắt đầu hợp lệ.
-    components: kind === 'compression' && Number.isInteger(parameters.componentStart)
+    components: Number.isInteger(parameters.componentStart)
       // Chặn chỉ số bắt đầu ở nhóm cuối cùng rồi lấy tối đa bốn ảnh.
       ? componentPreviews(f, Math.max(0, Math.min(parameters.componentStart, 4 * Math.floor((f.p - 1) / 4))))
       // Bỏ qua ảnh nhỏ nếu không có yêu cầu.
       : undefined,
-    // Trả đường cong và σ lớn nhất trên các kênh.
-    curve, sigmaMax: Math.max(...factors.map(factor => factor.s[0] || 0)),
+    // MSE theo hạng trước khi chuyển sang ảnh 8 bit.
+    curve,
     // Sai số Frobenius gộp bằng căn tổng bình phương các σ bị bỏ.
     frobeniusError: Math.sqrt(energy.discarded),
     // Gửi tỉ lệ năng lượng và các kết quả đánh giá.
-    energy: energy.fraction, metricBefore, metricAfter, comparison,
+    energy: energy.fraction, metricAfter: scores(matrices, fit),
     // Số hệ số ảnh gốc bằng số điểm nhân số kênh.
     originalCount: width * height * factors.length,
     // Mỗi thành phần ảnh đơn lưu height số cho u, width số cho v và một σ.
     savedCount: ks.reduce((sum, k) => sum + k * (width + height + 1), 0),
-    // Tỉ lệ tiền cảnh bằng số điểm vượt ngưỡng chia tổng số điểm.
-    maskPercent: kind === 'background' ? residual.reduce((n, v) => n + Number(v > parameters.threshold), 0) / pixels : null,
     // Trích phần ma trận được yêu cầu từ kênh đã chọn.
     matrix: matrixWindow(f, matrices[channel], ks[channel], parameters.matrix, parameters.row, parameters.col),
   };

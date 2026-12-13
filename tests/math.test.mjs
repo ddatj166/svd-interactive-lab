@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 // Đăng ký ca kiểm thử với Node.js.
 import test from 'node:test';
-// Các phép toán trên ma trận và thừa số SVD.
+import { jacobiEigenvalue } from '../src/jacobi-eigenvalue.mjs';
 import { expandBasis, svd, transpose } from '../src/svd.mjs';
 // Kiểm tra các phép tính sau khi phân rã.
 import { project, reconstruct, spectrumStats } from '../src/low-rank.mjs';
@@ -194,8 +194,8 @@ test('hạng số loại giá trị kỳ dị bị làm tròn về 0 sau khôi p
   checkColumns(transpose(f.Vt, 3, 3), 3, 3);
 });
 
-// Bình phương chuẩn cột nhỏ bị làm tròn về 0, nên Jacobi có thể dùng hết 26 lượt.
-test('vẫn trả phân rã khi Jacobi dùng hết lượt trên cột cực nhỏ', () => {
+// Gram làm tròn bình phương chuẩn cột cực nhỏ về 0.
+test('không chia cho 0 khi bình phương chuẩn cột bị hụt số', () => {
   const a = [-4, -3e-164, 2, -2e-164, 3, -3e-164];
   const f = svd(a, 3, 2);
   assert.equal(f.rank, 1);
@@ -208,4 +208,46 @@ test('vẫn trả phân rã khi Jacobi dùng hết lượt trên cột cực nh�
 
 test('báo lỗi khi giá trị kỳ dị khôi phục vượt miền hữu hạn', () => {
   assert.throws(() => svd([Number.MAX_VALUE, Number.MAX_VALUE], 2, 1), RangeError);
+});
+
+test('Jacobi bảo toàn đối xứng, tích lũy đúng vectơ riêng và báo khi hết lượt', () => {
+  const original = Float64Array.of(5, 2, -1, 2, 3, 1, -1, 1, 4);
+  assert.throws(() => jacobiEigenvalue(original.slice(), 3, 1), /chưa hội tụ/);
+  const G = original.slice();
+  const { values, W } = jacobiEigenvalue(G, 3);
+  checkColumns(transpose(W, 3, 3), 3, 3);
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 3; i++) {
+      assert.equal(G[i * 3 + j], G[j * 3 + i]);
+      if (i !== j) near(G[i * 3 + j], 0);
+      let gw = 0;
+      for (let k = 0; k < 3; k++) gw += original[i * 3 + k] * W[j * 3 + k];
+      near(gw, values[j] * W[j * 3 + i]);
+    }
+  }
+});
+
+test('chuẩn hóa trước khi bình phương, bảo toàn đầu vào và thang đo', () => {
+  for (const scale of [1e-250, 1e250]) {
+    const a = book.map(x => x * scale);
+    const f = svd(a, 3, 2);
+    assert.deepEqual(a, book.map(x => x * scale));
+    assert.equal(f.rank, 2);
+    compare(f.s.map(x => x / scale), [3, Math.sqrt(3)]);
+    compare(reconstruct(f, 2).map(x => x / scale), book);
+    checkColumns(f.U, 3, 2);
+    checkColumns(transpose(f.Vt, 2, 2), 2, 2);
+  }
+});
+
+test('đơn vị, phổ gần trùng và ngưỡng hạng trên trị riêng', () => {
+  for (const x of [1, 1 - 1e-12, 1e-6, 1e-10]) {
+    const f = svd([1, 0, 0, x], 2, 2);
+    const keep = x * x > 2 * Number.EPSILON;
+    assert.equal(f.rank, keep ? 2 : 1);
+    compare(f.s, [1, keep ? x : 0]);
+    checkColumns(f.U, 2, 2);
+    checkColumns(transpose(f.Vt, 2, 2), 2, 2);
+    near(Math.abs(reconstruct(f, 2)[3] - x), keep ? 0 : x);
+  }
 });

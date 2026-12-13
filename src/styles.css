@@ -84,8 +84,6 @@ input:disabled {
 }
 
 /* Dùng nền tím và chữ trắng cho thao tác chính hoặc lựa chọn hiện tại. */
-.button-primary,
-button.primary,
 button[aria-pressed="true"],
 button[aria-selected="true"] {
   background: var(--accent); /* Tô nền màu tím chủ đạo. */
@@ -94,8 +92,6 @@ button[aria-selected="true"] {
 }
 
 /* Tăng độ đậm khi rê chuột qua nút chính còn hiệu lực. */
-.button-primary:not(:disabled):hover,
-button.primary:not(:disabled):hover,
 button[aria-pressed="true"]:not(:disabled):hover,
 button[aria-selected="true"]:not(:disabled):hover {
   background: var(--accent-dark); /* Tô nền màu tím đậm. */
@@ -472,13 +468,6 @@ p:last-child {
   margin-bottom: .7rem; /* Tách khỏi nội dung tiếp theo. */
 }
 
-/* Tự chọn số cột vừa khung, mỗi cột rộng ít nhất 180px nếu đủ chỗ. */
-.lab-cards {
-  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); /* Xếp số cột tối đa vừa chỗ rồi chia đều phần dư. */
-  gap: .75rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
-}
-
 /* Cho các số liệu tự xuống dòng theo chiều rộng bảng. */
 .metrics {
   display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
@@ -519,15 +508,6 @@ math {
   background: var(--surface); /* Tô nền màu nền phụ. */
   border-radius: 9px; /* Bo đều bốn góc. */
   padding: .65rem .75rem; /* Đặt đệm dọc trước, đệm ngang sau. */
-}
-
-/* Dùng vạch tím bên trái để phân biệt ghi chú với nội dung chính. */
-.callout {
-  border-left: 3px solid #a586d4; /* Vẽ vạch dọc tại mép trái. */
-  border-radius: 0 8px 8px 0; /* Chỉ bo hai góc bên phải. */
-  background: #f4f0fa; /* Dùng nền nhạt để làm nổi nội dung. */
-  padding: .65rem .8rem; /* Đặt đệm dọc trước, đệm ngang sau. */
-  color: #4c3e62; /* Dùng màu tím xám. */
 }
 
 /* Cho biết tiêu đề có thể bấm để thu hoặc mở phần chi tiết. */
@@ -588,11 +568,6 @@ th {
   border-radius: 50%; /* Biến ô vuông thành hình tròn. */
   background: #35836c; /* Tô nền màu xanh báo hoạt động. */
   margin-right: .22em; /* Chừa khoảng trống trước chữ kế tiếp. */
-}
-
-/* Ẩn các điều khiển chi tiết khi trình chiếu. */
-.presentation .detail-only {
-  display: none !important; /* Ưu tiên ẩn dù quy tắc khác yêu cầu hiển thị. */
 }
 
 /* Mở rộng vùng trình chiếu trên màn hình lớn. */

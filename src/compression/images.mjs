@@ -1,5 +1,5 @@
 // Tạo và giải mã ảnh đầu vào trước khi chuyển dữ liệu sang images-worker.mjs.
-import { createFrame, landscape, stillBackground, sequenceSample, uploadedFrame, catSamples, catFrame, cameramanFrame } from './image-sources.mjs';
+import { createFrame, landscape, uploadedFrame, catSamples, catFrame, cameramanFrame } from './image-sources.mjs';
 
 // Giao diện ảnh. Luồng chính đi từ chooseSource → prepare → schedule → present.
 // Worker chịu trách nhiệm tính SVD và dựng ảnh, còn tệp này đọc nguồn và hiển thị kết quả.
@@ -8,35 +8,18 @@ import { createFrame, landscape, stillBackground, sequenceSample, uploadedFrame,
 const number = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 2});
 // Bảng ma trận cần thêm hai chữ số lẻ để phân biệt các hệ số nhỏ.
 const matrixNumber = new Intl.NumberFormat('vi-VN', {maximumFractionDigits: 4});
-// Nội dung từng bài được tra theo khóa kind. Trang trình chiếu dùng compression.
-const tabData = {
-  // Khi nén, A là ảnh gốc và Aₖ là tổng k thành phần đầu.
-  compression: {
-    matrix: 'A', fit: 'Ảnh sau nén', error: 'Phần mất khi nén · A − Aₖ',
-    prompt: 'Giữ bao nhiêu thành phần để còn đọc được chữ hoặc thấy đường viền?',
-    formula: 'Aₖ = ∑ᵢ₌₁ᵏ σᵢuᵢvᵢᵀ',
-    notes: 'Một ảnh xám là ma trận H × W. Ảnh RGB phân rã riêng ba kênh. Giữ k cặp vectơ và giá trị kỳ dị cần k(H + W + 1) hệ số mỗi kênh. Bản dựng vẫn có H × W pixel. Kích thước tệp PNG do bộ mã hóa PNG quyết định.',
-  },
-  // Khi khử nhiễu, Y là ảnh quan sát, A là ảnh sạch nếu có.
-  denoise: {
-    matrix: 'Y', fit: 'Ảnh sau khử nhiễu', error: 'Phần dư Y − Yₖ',
-    prompt: 'Tăng k làm ảnh gần ảnh nhiễu hơn. Chất lượng so với ảnh sạch thay đổi thế nào?',
-    formula: 'Y = A + N,  Yₖ = ∑ᵢ₌₁ᵏ σᵢ(Y)uᵢvᵢᵀ',
-    notes: 'Ảnh có cấu trúc lặp có thể tập trung năng lượng vào vài thành phần. Giữ quá ít thành phần làm mất chi tiết. Giữ đủ hạng dựng lại cả nhiễu. MSE và PSNR dùng pixel 8 bit và chỉ hiện khi có ảnh sạch tham chiếu.',
-  },
-  // Với ảnh tĩnh, ngưỡng τ biến độ lớn phần dư thành mặt nạ nhị phân.
-  background: {
-    matrix: 'A', fit: 'Nền ước lượng', error: 'Độ lớn phần dư',
-    prompt: 'Khi nào một vùng rõ ràng là vật thể nhưng vẫn biến mất khỏi mặt nạ?',
-    formula: 'L = Aₖ,  R = A − L,  Mᵢⱼ = 1 nếu |Rᵢⱼ| > τ',
-    notes: 'SVD dựng phần hạng thấp. Ngưỡng hóa phần dư tạo mặt nạ, sau đó mặt nạ được gắn vào kênh alpha của ảnh gốc. Vật thể hình chữ nhật trên nền đen có thể thuộc hạng 1 và biến mất hoàn toàn khỏi phần dư.',
-  },
+// Khi nén, A là ảnh gốc và Aₖ là tổng k thành phần đầu.
+const config = {
+  fit: 'Ảnh sau nén', error: 'Phần mất khi nén · A − Aₖ',
+  prompt: 'Giữ bao nhiêu thành phần để còn đọc được chữ hoặc thấy đường viền?',
+  formula: 'Aₖ = ∑ᵢ₌₁ᵏ σᵢuᵢvᵢᵀ',
+  notes: 'Một ảnh xám là ma trận H × W. Ảnh RGB phân rã riêng ba kênh. Giữ k cặp vectơ và giá trị kỳ dị cần k(H + W + 1) hệ số mỗi kênh. Bản dựng vẫn có H × W pixel. Kích thước tệp PNG do bộ mã hóa PNG quyết định.',
 };
 
 // Mỗi ô kết quả có một canvas và chú thích dùng chung nhãn.
-function canvasPane(label, key, extra = '') {
+function canvasPane(label, key) {
   // Khóa data-pane nối ô ảnh với đúng mảng pixel do Worker trả về.
-  return `<figure class="image-pane ${extra}" data-pane="${key}">
+  return `<figure class="image-pane" data-pane="${key}">
     <div class="image-canvas-wrap"><canvas role="img" aria-label="${label}"></canvas></div>
     <figcaption>${label}</figcaption></figure>`;
 }
@@ -134,8 +117,6 @@ function plot(canvas, result, mode) {
     ? Float64Array.from(result.curve, (_, rank) => rank * (width + height + 1) * ks.length)
     // Các chế độ còn lại dùng trực tiếp dãy σ.
     : result.spectrum;
-  // Chỉ đối chiếu phổ ảnh sạch khi trục ngang là chỉ số kỳ dị.
-  const clean = isCurve ? null : result.cleanSpectrum;
   // Lấy ngữ cảnh vẽ của canvas.
   const g = canvas.getContext('2d');
   // Chiều rộng vùng vẽ tính bằng pixel.
@@ -150,8 +131,8 @@ function plot(canvas, result, mode) {
   const bottom = h - 30;
   // Chừa khoảng trống phía trên đỉnh đường.
   const top = 16;
-  // Dùng cùng thang đo cho hai phổ và giữ mẫu số dương.
-  const max = Math.max(1, ...spectrum, ...(clean || []));
+  // Giữ mẫu số dương cả khi ảnh hoàn toàn đen.
+  const max = Math.max(1, ...spectrum);
   // Ánh xạ chỉ số đầu và cuối vào hai mép vùng đồ thị.
   const x = i => left + i / Math.max(1, spectrum.length - 1) * (right - left);
   // Chiều cao khả dụng sau khi trừ lề.
@@ -213,9 +194,6 @@ function plot(canvas, result, mode) {
     // Vẽ toàn bộ đường một lần.
     g.stroke();
   }
-  // Nếu có ảnh sạch, vẽ phổ tham chiếu trước.
-  if (clean) draw(clean, '#b17d49');
-  // Vẽ dữ liệu đang phân tích lên trên.
   draw(spectrum, seriesColor);
   // Với phổ, k = 0 chưa ứng với cột nào.
   if (k > 0 || isCurve) {
@@ -253,17 +231,7 @@ function plot(canvas, result, mode) {
 }
 
 // Gắn giao diện vào root. Mỗi lần mở tab có trạng thái và Worker riêng.
-function mount(root, kind) {
-  // Chọn nội dung tương ứng với bài đang chạy.
-  const config = tabData[kind];
-  // Cờ cho bài tách nền ảnh tĩnh hoặc chuỗi ảnh.
-  const background = kind === 'background';
-  // Cờ cho bài khử nhiễu.
-  const denoise = kind === 'denoise';
-  // Trang trình chiếu gọi nhánh nén ảnh.
-  const compression = kind === 'compression';
-  // Hai bài dùng ảnh đơn hỗ trợ dán ảnh.
-  const acceptsClipboard = compression || denoise;
+export function mountCompression(root) {
   // Ghép nhãn và điều khiển trong cùng phần tử để bấm nhãn cũng chọn được ô.
   const field = (label, control) => `<label class="image-field"><span>${label}</span>${control}</label>`;
   // Mỗi cặp gồm giá trị gửi vào chương trình và chữ người dùng thấy.
@@ -274,10 +242,10 @@ function mount(root, kind) {
   const slider = (id, min, max, value) =>
     `<div class="image-slider"><input data-input="${id}" type="range" min="${min}" max="${max}" value="${value}">
        <output data-value="${id}">${value}</output></div>`;
-  // Nhóm tùy chọn hạng liên kết k nhập tay với mục tiêu năng lượng hoặc ngưỡng σ.
-  const rankFields = `${field('Cách chọn', select('rule', [['rank', 'Theo hạng k'], ['energy', 'Theo % năng lượng'], ...(denoise ? [['sigma', 'Theo ngưỡng σ']] : [])]))}
-      <div data-rule="rank">${compression ? '' : field('Hạng k', slider('rank', 0, 100, background ? 1 : 12))}
-      ${field('Nhập k', '<input data-input="rankNumber" type="number" min="0" max="100" value="' + (background ? 1 : 12) + '">')}</div>
+  // Chọn hạng trực tiếp hoặc theo tỷ lệ năng lượng cần giữ.
+  const rankFields = `${field('Cách chọn', select('rule', [['rank', 'Theo hạng k'], ['energy', 'Theo % năng lượng']]))}
+      <div data-rule="rank">
+      ${field('Nhập k', '<input data-input="rankNumber" type="number" min="0" max="100" value="12">')}</div>
       <div data-rule="energy" hidden>${field('Năng lượng giữ lại (%)', slider('energy', 0, 100, 95))}</div>`;
   // Cột trái chọn ảnh mẫu, tệp, clipboard và số kênh. Cột phải hiển thị kết quả.
   // Các nhóm HTML bên dưới trao đổi với mã xử lý qua thuộc tính data-*.
@@ -287,35 +255,21 @@ function mount(root, kind) {
   // • MathML dùng cùng k cho chỉ số dưới A và cận trên tổng σᵢuᵢvᵢᵀ.
   // • compression-energy-meter nhận tỷ lệ tổng σᵢ² được giữ trên tổng σᵢ².
   // • image-components chứa từng nhóm bốn ảnh hạng 1, màu thể hiện dấu của hệ số.
-  // • detail-only đánh dấu các ô phụ được ẩn trong trình chiếu.
-  root.innerHTML = `<div class="lab-grid image-lab ${compression ? 'image-compression' : ''}">
+  root.innerHTML = `<div class="lab-grid image-lab image-compression">
     <aside class="panel controls image-controls" aria-label="Điều khiển thí nghiệm">
-      <h3 class="image-control-title">${compression ? 'Nguồn ảnh' : 'Thiết lập thí nghiệm'}</h3>
-      ${background ? field('Phương pháp', select('method', [['single', 'Một ảnh'], ['sequence', 'Chuỗi cùng cảnh']])) : ''}
-      ${field('Ảnh mẫu', select('sample', background
-        ? [['plain', 'Nền đơn giản'], ['texture', 'Cảnh nhiều chi tiết'], ['rectangle', 'Phản ví dụ hạng 1']]
-        : [...(compression ? [['cameraman', 'Người quay phim'], ...Object.entries(catSamples).map(([id, sample]) => [id, sample.label])] : []), ['texture', 'Phong cảnh và chữ'], ['plain', 'Phong cảnh đơn giản']]))}
-      ${field(background ? 'Tải ảnh hoặc chuỗi ảnh' : 'Tải ảnh của bạn', '<input data-input="files" type="file" accept="image/*">')}
-      ${acceptsClipboard ? `<div>
+      <h3 class="image-control-title">Nguồn ảnh</h3>
+      ${field('Ảnh mẫu', select('sample', [
+        ['cameraman', 'Người quay phim'],
+        ...Object.entries(catSamples).map(([id, sample]) => [id, sample.label]),
+        ['texture', 'Phong cảnh và chữ'], ['plain', 'Phong cảnh đơn giản']
+      ]))}
+      ${field('Tải ảnh của bạn', '<input data-input="files" type="file" accept="image/*">')}
+      <div>
         <button type="button" data-action="paste-image">Dán ảnh từ clipboard</button>
         <p class="muted" data-text="clipboard" role="status">Bạn cũng có thể nhấn Ctrl+V trong tab này.</p>
-      </div>` : ''}
+      </div>
       <p class="image-source muted" data-text="source"></p>
       ${field('Ma trận đầu vào', select('color', [['gray', 'Ảnh xám'], ['rgb', 'RGB · ba kênh']]))}
-      ${denoise ? `<h4>Nhiễu đầu vào</h4>
-        ${field('Tham chiếu', select('noiseInput', [['simulate', 'Sinh từ ảnh sạch'], ['existing', 'Ảnh đã có nhiễu']]))}
-        <div data-noise-fields>
-        ${field('Loại nhiễu', select('noise', [['gaussian', 'Gaussian'], ['uniform', 'Phân phối đều'], ['impulse', 'Muối tiêu']]))}
-        ${field('Độ nhiễu', slider('amount', 0, 65, 24))}
-        ${field('Seed', '<input data-input="seed" type="number" min="0" max="4294967295" value="2026">')}
-        </div>` : ''}
-      ${compression ? '' : `<h4>Giữ thành phần</h4>${rankFields}`}
-      ${denoise ? `<div data-rule="sigma" hidden>${field('Giữ σ lớn hơn ngưỡng', slider('sigma', 0, 100, 20))}</div>` : ''}
-      ${background ? `${field('Ngưỡng mask τ (mức sáng)', slider('threshold', 0, 255, 28))}
-        <div data-sequence hidden>
-          ${field('Số khung dùng', slider('frames', 2, 12, 12))}
-          ${field('Chỉ số khung t', slider('frame', 1, 12, 7))}
-        </div>` : ''}
       <div class="actions image-actions"><button type="button" data-action="reset">Đặt lại</button>
         <button type="button" data-action="download" disabled>Tải kết quả PNG</button></div>
       <p class="image-status muted" role="status" data-text="status"></p>
@@ -325,33 +279,25 @@ function mount(root, kind) {
         <div class="section-head image-panel-head"><div><h2>Kết quả trực quan</h2><p class="muted">${config.prompt}</p></div>
           <label class="image-zoom muted">Zoom ${select('zoom', [['1', '1×'], ['1.5', '1,5×'], ['2', '2×']])}</label></div>
         <div class="image-panes" aria-live="off">
-          ${denoise ? canvasPane('Ảnh sạch tham chiếu', 'clean') : ''}
-          ${canvasPane(denoise ? 'Ảnh nhiễu' : 'Ảnh gốc', 'original')}
+          ${canvasPane('Ảnh gốc', 'original')}
           ${canvasPane(config.fit, 'fit')}
           ${canvasPane(config.error, 'error')}
-          ${denoise ? canvasPane('Sai số so với ảnh sạch', 'cleanError', 'detail-only') : ''}
-          ${background ? canvasPane('Mặt nạ tiền cảnh', 'mask') + canvasPane('Kết quả nền trong suốt', 'result') : ''}
         </div>
-        ${compression ? `<details class="image-comparison detail-only"><summary>So sánh trên cùng một ảnh</summary>
-          <div class="image-wipe"><canvas data-wipe="original"></canvas><canvas data-wipe="fit"></canvas></div>
-          ${field('Kéo đường chia ảnh', slider('wipe', 0, 100, 50))}</details>` : ''}
-        ${compression ? '<p class="image-residual-note muted" data-text="residualHint">Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.</p>' : ''}
-        <label class="image-check detail-only"><input type="checkbox" data-input="signed"> Phần dư có dấu <span class="muted">(xám là 0)</span></label>
+        <p class="image-residual-note muted">Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.</p>
         <div class="metrics image-metrics" data-area="metrics"></div>
-        ${denoise ? '<div class="image-rank-comparison detail-only" data-area="comparison" hidden></div>' : ''}
       </section>
-      <section class="panel image-plot-panel ${compression ? 'image-spectrum' : ''}" aria-label="Phổ giá trị kỳ dị">
-        ${compression ? `<div class="image-spectrum-rank">
+      <section class="panel image-plot-panel image-spectrum" aria-label="Phổ giá trị kỳ dị">
+        <div class="image-spectrum-rank">
           <label for="compression-rank">Hạng <i>k</i></label>
           <output data-value="rank" for="compression-rank">12 / —</output>
           <input id="compression-rank" data-input="rank" type="range" min="0" max="100" value="12" disabled aria-keyshortcuts="ArrowLeft ArrowRight">
         </div>
         <div class="image-rank-actions">
           <span aria-label="Mũi tên trái giảm, mũi tên phải tăng hạng k"><kbd>←</kbd> <kbd>→</kbd> ±1</span>
-        </div>` : ''}
+        </div>
         <h2 class="image-plot-title" data-text="plotTitle">Giá trị kỳ dị</h2>
         <canvas data-chart role="img" aria-label="Biểu đồ phổ giá trị kỳ dị"></canvas>
-        ${compression ? `<div data-area="spectrum-legend" hidden>
+        <div data-area="spectrum-legend" hidden>
           <div class="image-spectrum-axis" aria-hidden="true"><span>1</span><span data-text="lastIndex"></span></div>
           <div class="image-spectrum-legend">
             <span class="image-spectrum-retained" data-text="retained"></span>
@@ -370,17 +316,10 @@ function mount(root, kind) {
             <strong data-text="spectrumEnergy">—</strong>
             <progress id="compression-energy-meter" max="1"></progress>
           </div>
-        </div>` : ''}
-        ${compression ? '<details class="image-plot-options detail-only"><summary>Tùy chọn biểu đồ và hạng</summary>' : ''}
-        <div class="image-plot-controls">
-          ${select('plot', [['spectrum', 'Giá trị σ'], ['energy', 'Năng lượng tích lũy'],
-          ...(compression ? [['mse', 'MSE theo k'], ['count', 'Số hệ số theo k']] : [])])}
-          <span data-color-control hidden>${select('channel', [['0', 'Kênh R'], ['1', 'Kênh G'], ['2', 'Kênh B']])}</span>
         </div>
-        ${compression ? `${rankFields}</details>` : ''}
         <p class="muted image-plot-note" data-text="plotLegend">Đang chờ dữ liệu ảnh…</p>
       </section>
-      ${compression ? `<section class="panel image-components" aria-labelledby="image-components-title">
+      <section class="panel image-components" aria-labelledby="image-components-title">
         <h2 id="image-components-title">Thành phần hạng 1</h2>
         <div class="image-component-toolbar">
           <span data-text="componentRange">Đang chờ dữ liệu ảnh…</span>
@@ -396,8 +335,15 @@ function mount(root, kind) {
           <span><i class="image-component-positive" aria-hidden="true"></i>Dương</span>
         </div>
         <p class="image-component-note">Mỗi ô dùng thang màu riêng để hiện rõ cấu trúc của thành phần.</p>
-      </section>` : ''}
-      <section class="panel image-inspector detail-only">
+      </section>
+      <details class="panel image-inspector">
+        <summary>Ma trận, biểu đồ và cách chọn hạng</summary>
+        <div class="image-plot-controls">
+          ${field('Biểu đồ', select('plot', [['spectrum', 'Giá trị σ'], ['energy', 'Năng lượng tích lũy'],
+          ['mse', 'MSE theo k'], ['count', 'Số hệ số theo k']]))}
+          <span data-color-control hidden>${field('Kênh', select('channel', [['0', 'Kênh R'], ['1', 'Kênh G'], ['2', 'Kênh B']]))}</span>
+        </div>
+        ${rankFields}
         <h2>Công thức và ma trận</h2>
         <div class="formula" data-text="formula">${config.formula}</div>
         <p class="muted" data-text="notes">${config.notes}</p>
@@ -408,7 +354,7 @@ function mount(root, kind) {
         </div>
         <p class="muted" data-text="matrixTitle"></p>
         <div class="table-scroll" data-area="matrix"></div>
-      </section>
+      </details>
     </div></div>`;
 
   // Chỉ tìm phần tử trong tab này.
@@ -428,7 +374,7 @@ function mount(root, kind) {
       // Đọc lại giá trị sau khi trình duyệt áp giới hạn.
       const control = input(id);
       // Hạng nén cần hiển thị cả giá trị tối đa.
-      output.value = compression && id === 'rank'
+      output.value = id === 'rank'
         // Chờ Worker trả kích thước ảnh rồi mới điền mẫu số.
         ? `${control.value} / ${lastResult ? lastResult.maxRank : '—'}`
         // Các thanh khác chỉ hiển thị giá trị hiện tại.
@@ -437,8 +383,8 @@ function mount(root, kind) {
   };
   // Worker giữ các thừa số SVD để dùng lại khi đổi k.
   let worker;
-  // Danh sách khung RGBA của nguồn hiện tại.
-  let frameData = [];
+  // Khung RGBA của nguồn hiện tại.
+  let frameData;
   // Khóa tính toán trong lúc giải mã nguồn mới.
   let sourceLoading = false;
   // Mã phiên đọc ảnh giúp bỏ kết quả của tệp đã bị thay thế.
@@ -464,34 +410,13 @@ function mount(root, kind) {
   // Chụp trạng thái ban đầu để nút Đặt lại khôi phục đồng bộ.
   const defaults = Array.from(root.querySelectorAll('[data-input]'), control => ({
     // Lưu cả giới hạn thanh trượt vì mỗi ảnh có hạng tối đa khác nhau.
-    control, value: control.value, checked: control.checked, max: control.getAttribute('max'),
+    control, value: control.value, max: control.getAttribute('max'),
   }));
 
   // Liệt kê các thanh cần cập nhật số theo bài đang chạy.
-  const imageLabels = ['rank', 'energy', ...(denoise ? ['sigma', 'amount'] : []), ...(background ? ['threshold', 'frames', 'frame'] : []), ...(compression ? ['wipe'] : [])];
+  const imageLabels = ['rank', 'energy'];
   // Đồng bộ các điều khiển phụ thuộc nhau trước khi tính.
   function synchronize() {
-    // Chỉ đọc ô phương pháp trong bài có hỗ trợ chuỗi.
-    const sequence = background && input('method').value === 'sequence';
-    // Áp dụng cấu hình riêng của bài tách nền ảnh.
-    if (background) {
-      // Chỉ hiện bộ chọn khung cho chuỗi.
-      query('[data-sequence]').hidden = !sequence;
-      // Cho phép chọn nhiều tệp khi cần nhiều khung.
-      input('files').multiple = sequence;
-      // Mẫu chữ nhật chỉ minh họa trường hợp ảnh đơn.
-      input('sample').querySelector('[value="rectangle"]').disabled = sequence;
-      // Nếu vừa chuyển sang chuỗi, thay lựa chọn không hợp lệ bằng nền đơn giản.
-      if (sequence && input('sample').value === 'rectangle') input('sample').value = 'plain';
-      // Chuỗi dùng mỗi cột D cho một khung được trải thành vectơ.
-      label('formula', sequence ? 'D = [x₁ … xₜ],  L = Dₖ,  R = D − L,  Mₚ = 1 nếu |rₚ| > τ' : config.formula);
-      // Giải thích ý nghĩa hai chiều của D khi xem chuỗi.
-      label('notes', sequence
-        ? 'Mỗi cột của D là một khung sau khi trải pixel. Mỗi hàng là diễn biến theo thời gian của một pixel. U chứa mẫu theo không gian và mỗi hàng của Vᵀ cho trọng số mẫu qua các khung. Nền cố định thường tập trung vào vài thành phần. Đổi sáng hoặc vật đứng yên có thể làm kết quả lẫn nền. Ngưỡng hóa phần dư tạo mask; với RGB, dùng RMS ba kênh.'
-        : config.notes);
-    }
-    // Chỉ hiện tham số tạo nhiễu khi mô phỏng từ ảnh sạch.
-    if (denoise) query('[data-noise-fields]').hidden = input('noiseInput').value !== 'simulate';
     // Chỉ ảnh màu mới có ba kênh để chọn.
     query('[data-color-control]').hidden = input('color').value !== 'rgb';
     // Mỗi lúc chỉ hiện tham số của quy tắc chọn hạng hiện tại.
@@ -540,7 +465,7 @@ function mount(root, kind) {
   function drawComponents(result) {
     // Đọc vị trí đầu, kích thước và pixel từng thành phần.
     const {first, width, height, items} = result.components;
-    // Hạng được giữ có thể khác giữa các kênh khi chọn theo năng lượng.
+    // Ảnh RGB dùng chung hạng k cho ba kênh.
     const k = result.ks[result.channel];
     // Chỉ ghi tên kênh đối với ảnh RGB.
     const channelLabel = input('color').value === 'rgb' ? ` · Kênh ${'RGB'[result.channel]}` : '';
@@ -571,41 +496,37 @@ function mount(root, kind) {
     list.querySelectorAll('canvas').forEach((canvas, i) => put(canvas, items[i].pixels, width, height));
   }
 
-  // Phân rã lại khi dữ liệu đầu vào hoặc cách tạo ma trận thay đổi.
-  function prepare() {
-    // Không khởi tạo Worker với ảnh rỗng, ảnh đang tải hoặc tab đã đóng.
-    if (!frameData.length || disposed || sourceLoading) return;
-    // Trong lúc phân rã, chưa biết giới hạn hạng của ảnh mới.
-    if (compression) {
-      // Tạm khóa thanh hạng.
-      input('rank').disabled = true;
-      // Ngăn lùi về nhóm thành phần của ảnh cũ.
-      query('[data-action="components-prev"]').disabled = true;
-      // Ngăn tiến sang nhóm chưa tính.
-      query('[data-action="components-next"]').disabled = true;
-    }
-    // Dừng phép phân rã cũ để nhường tài nguyên cho ảnh mới.
-    if (worker) worker.terminate();
-    // Chờ tín hiệu hoàn tất phân rã.
+  // Đổi ảnh, đổi số kênh hoặc đóng tab đều làm mất hiệu lực phiên cũ.
+  function stopWorker() {
+    ++modelVersion;
+    worker?.terminate();
+    worker = undefined;
     prepared = false;
-    // Không còn yêu cầu dựng nào của phiên mới đang chạy.
     pending = false;
-    // Hủy lần vẽ đã hẹn với mô hình cũ.
     if (queued) cancelAnimationFrame(queued);
-    // Cho phép đặt lịch mới.
     queued = 0;
-    // Gắn mã phiên vào hàm xử lý phản hồi.
-    const current = ++modelVersion;
+    lastResult = undefined;
+  }
+
+  // Chờ tới khi biết kích thước và phân rã của nguồn mới.
+  function lockResults() {
+    input('rank').disabled = true;
+    input('rankNumber').disabled = true;
+    query('[data-action="components-prev"]').disabled = true;
+    query('[data-action="components-next"]').disabled = true;
+    query('[data-action="download"]').disabled = true;
+  }
+
+  // Chỉ phân rã lại khi nguồn hoặc cách tách kênh thay đổi.
+  function prepare() {
+    if (!frameData || disposed || sourceLoading) return;
+    stopWorker();
+    lockResults();
+    const current = modelVersion;
     // Tách tính toán nặng sang luồng riêng để thao tác giao diện vẫn mượt.
-    worker = new Worker(new URL('./images-worker.mjs?v=2', import.meta.url), {type: 'module'});
-    // Xác định cách xếp ảnh thành ma trận.
-    const sequence = background && input('method').value === 'sequence';
-    // Chỉ cắt danh sách khi người dùng giới hạn số khung trong chuỗi.
-    const frames = sequence ? frameData.slice(0, value('frames')) : frameData;
+    worker = new Worker(new URL('./images-worker.mjs', import.meta.url), {type: 'module'});
     // Thông báo bước phân rã.
     label('status', 'Đang tính SVD…');
-    // Ngăn tải nhầm ảnh của lần trước.
-    query('[data-action="download"]').disabled = true;
     // Nhận phản hồi từ Worker phân rã hoặc dựng ảnh.
     worker.onmessage = ({data}) => {
       // Bỏ qua phản hồi đến muộn sau khi đổi nguồn hoặc rời tab.
@@ -650,10 +571,7 @@ function mount(root, kind) {
     };
     // Gửi khung ảnh một lần cho mỗi đợt phân rã.
     worker.postMessage({
-      // Chỉ định bài, mã phiên, cách xếp khung và chế độ màu.
-      action: 'prepare', id: current, frames, kind, sequence, color: input('color').value,
-      // Chỉ bài khử nhiễu mới cần thông tin về phân phối và hạt giống.
-      noise: denoise ? {enabled: input('noiseInput').value === 'simulate', noise: input('noise').value, amount: value('amount'), seed: value('seed')} : null,
+      action: 'prepare', id: current, frames: [frameData], color: input('color').value,
     });
   }
 
@@ -670,13 +588,11 @@ function mount(root, kind) {
       // Dùng mã lượt dựng để nhận ra kết quả lỗi thời.
       worker.postMessage({action: 'render', id: latestRender, parameters: {
         // Vị trí nhóm ma trận hạng 1 chỉ cần trong phần nén.
-        componentStart: compression ? componentStart : undefined,
+        componentStart,
         // Gửi cả các ngưỡng và tên quy tắc để Worker chọn cách tính k.
-        rank: value('rank'), energy: value('energy'), sigma: value('sigma'), rule: input('rule').value,
-        // Đổi số thứ tự khung hiển thị từ 1 về chỉ số mảng từ 0.
-        threshold: value('threshold'), frame: Math.max(0, value('frame') - 1),
-        // Chọn kênh phân tích và cách mã hóa dấu của phần dư.
-        channel: value('channel'), signed: input('signed').checked,
+        rank: value('rank'), energy: value('energy'), rule: input('rule').value,
+        // Chọn kênh cần hiển thị.
+        channel: value('channel'),
         // Quy đổi vị trí đầu bảng về chỉ số nguyên không âm.
         matrix: input('matrix').value, row: Math.max(0, Math.floor(value('row')) - 1), col: Math.max(0, Math.floor(value('col')) - 1),
       }});
@@ -697,66 +613,32 @@ function mount(root, kind) {
     lastResult = result;
     // Mỗi khóa panes ứng với một ô canvas.
     const {width, height, panes} = result;
-    // Chú thích phần dư tùy theo chế độ hiển thị của ảnh nén.
-    if (compression) {
-      // Khi giữ dấu, mức xám giữa biểu diễn sai khác bằng 0.
-      label('residualHint', input('signed').checked
-        ? 'Xám là 0. Sáng hơn là sai khác dương, tối hơn là sai khác âm. Mức sai khác hiển thị đã được khuếch đại.'
-        : 'Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.');
-    }
     // Duyệt các ô kết quả mà bài hiện tại đã tạo.
     for (const figure of root.querySelectorAll('[data-pane]')) {
       // Tra mảng RGBA từ tên data-pane.
       const pixels = panes[figure.dataset.pane];
-      // Ẩn ô khi thiếu dữ liệu, chẳng hạn ảnh sạch tham chiếu.
-      figure.hidden = !pixels;
       // Ghi các pixel lên canvas cùng kích thước với ảnh đầu vào.
-      if (pixels) put(figure.querySelector('canvas'), pixels, width, height);
-    }
-    // Chuẩn bị hai lớp ảnh cho thanh so sánh.
-    if (compression) {
-      // Đặt ảnh gốc làm lớp nền.
-      put(query('[data-wipe="original"]'), panes.original, width, height);
-      // Đặt ảnh hạng k làm lớp phủ.
-      put(query('[data-wipe="fit"]'), panes.fit, width, height);
+      put(figure.querySelector('canvas'), pixels, width, height);
     }
     // Đồng bộ giới hạn hạng của thanh kéo và ô nhập.
     input('rank').max = input('rankNumber').max = result.maxRank;
-    // Hạ k nếu vừa chuyển sang ảnh nhỏ hơn.
-    if (value('rank') > result.maxRank) input('rank').value = input('rankNumber').value = result.maxRank;
-    // Cập nhật phần công thức và năng lượng khi nén.
-    if (compression) {
-      // Cho phép người dùng đổi hạng sau lần dựng thành công.
-      input('rank').disabled = false;
-      // Chọn theo năng lượng thì k là kết quả Worker tính ra.
-      if (input('rule').value === 'energy') {
-        // Phản ánh hạng của kênh đang xem trên cả hai điều khiển.
-        input('rank').value = input('rankNumber').value = result.ks[result.channel];
-      }
-      // Số thành phần được giữ trong công thức hiện tại.
-      const kept = result.ks[result.channel];
-      // Ghi chỉ số dưới của Aₖ.
-      label('formulaRank', kept);
-      // Đặt cận trên cho tổng các thành phần hạng 1.
-      label('formulaLimit', kept);
-      // Ma trận toàn 0 có tỷ lệ năng lượng không xác định.
-      label('spectrumEnergy', result.energy === null ? '—' : number.format(result.energy * 100) + '%');
-      // Lấy thanh đo năng lượng có thang từ 0 tới 1.
-      const progress = query('#compression-energy-meter');
-      // Dùng tỷ lệ chưa nhân 100 để thanh đo hiển thị đúng.
-      progress.value = result.energy ?? 0;
-      // Đọc tỷ lệ dưới dạng phần trăm cho trình đọc màn hình.
-      progress.setAttribute('aria-valuetext', result.energy === null ? 'Không xác định' : number.format(result.energy * 100) + '%');
-    }
-    // Giới hạn ngưỡng theo giá trị kỳ dị lớn nhất.
-    if (denoise) input('sigma').max = Math.ceil(result.sigmaMax || 1);
-    // Đồng bộ bộ chọn khung với số ảnh thực tế.
-    if (background) {
-      // Đặt khung cuối có thể chọn.
-      input('frame').max = result.frames;
-      // Đưa lựa chọn về khung cuối nếu chuỗi ngắn hơn trước.
-      if (value('frame') > result.frames) input('frame').value = result.frames;
-    }
+    // Đồng bộ cả ô số khi ảnh mới nhỏ hơn hoặc k được chọn theo năng lượng.
+    input('rank').disabled = input('rankNumber').disabled = false;
+    input('rank').value = input('rankNumber').value = result.ks[result.channel];
+    // Số thành phần được giữ trong công thức hiện tại.
+    const kept = result.ks[result.channel];
+    // Ghi chỉ số dưới của Aₖ.
+    label('formulaRank', kept);
+    // Đặt cận trên cho tổng các thành phần hạng 1.
+    label('formulaLimit', kept);
+    // Ma trận toàn 0 có tỷ lệ năng lượng không xác định.
+    label('spectrumEnergy', result.energy === null ? '—' : number.format(result.energy * 100) + '%');
+    // Lấy thanh đo năng lượng có thang từ 0 tới 1.
+    const progress = query('#compression-energy-meter');
+    // Dùng tỷ lệ chưa nhân 100 để thanh đo hiển thị đúng.
+    progress.value = result.energy ?? 0;
+    // Đọc tỷ lệ dưới dạng phần trăm cho trình đọc màn hình.
+    progress.setAttribute('aria-valuetext', result.energy === null ? 'Không xác định' : number.format(result.energy * 100) + '%');
     // Cập nhật các số bên cạnh thanh trượt sau khi chặn giới hạn.
     for (const id of imageLabels) setReadout(id);
     // Hiển thị riêng chi phí phân rã và chi phí dựng ảnh.
@@ -766,55 +648,34 @@ function mount(root, kind) {
     // PSNR có thể là vô hạn nếu hai ảnh trùng nhau.
     const format = v => v === Infinity ? '+∞' : number.format(v);
     // Chuẩn Frobenius đo độ lớn của toàn bộ sai số trước khi làm tròn pixel.
-    const metrics = [['‖R‖F ' + (result.frames > 1 ? 'cả chuỗi' : 'trước lượng tử hóa'), format(result.frobeniusError)]];
-    // Các bài khác đưa hạng và năng lượng lên đầu danh sách số đo.
-    if (!compression) metrics.unshift(
-      // Tách hạng của từng kênh bằng dấu gạch chéo.
-      ['Hạng giữ lại', result.ks.join(' / ')],
-      // Đổi tỷ lệ năng lượng thành phần trăm khi xác định được.
-      ['Năng lượng giữ lại', result.energy === null ? '—' : number.format(100 * result.energy) + '%'],
-    );
+    const metrics = [['‖R‖F trước lượng tử hóa', format(result.frobeniusError)]];
     // Đối chiếu số hệ số SVD cần lưu với số giá trị ảnh gốc.
-    if (compression) metrics.push(['Hệ số SVD / pixel-kênh', `${format(result.savedCount)} / ${format(result.originalCount)}`],
+    metrics.push(['Hệ số SVD / pixel-kênh', `${format(result.savedCount)} / ${format(result.originalCount)}`],
       // Tỷ lệ giảm có thể âm nếu dùng quá nhiều thành phần.
       ['Mức giảm hệ số', format(100 * (1 - result.savedCount / result.originalCount)) + '%'],
       // Với k = 0, không chia cho số hệ số bằng 0.
       ['Hệ số nén', result.savedCount ? format(result.originalCount / result.savedCount) + '×' : '—']);
-    // Đánh giá chất lượng đầu vào nếu có ảnh sạch.
-    if (result.metricBefore) metrics.push(['PSNR ảnh nhiễu', format(result.metricBefore.psnr) + ' dB'],
-      // MSE đo sai số bình phương trung bình.
-      ['MSE ảnh nhiễu', format(result.metricBefore.mse)]);
     // Đánh giá PSNR sau khi dựng lại ảnh.
-    if (result.metricAfter) metrics.push(['PSNR bản dựng', format(result.metricAfter.psnr) + ' dB'],
+    metrics.push(['PSNR bản dựng', format(result.metricAfter.psnr) + ' dB'],
       // Ghi thêm MSE sau xử lý để đối chiếu.
       ['MSE bản dựng', format(result.metricAfter.mse)]);
-    // Chỉ có bài tách nền mới trả tỷ lệ diện tích mặt nạ.
-    if (result.maskPercent !== null) metrics.push(['Vùng giữ lại', format(100 * result.maskPercent) + '%']);
     // Chuyển từng cặp tên và giá trị thành một ô số liệu.
     query('[data-area="metrics"]').innerHTML = metrics.map(([title, val]) =>
       // Ghép các ô trong cùng vùng kết quả.
       `<div class="metric"><span>${title}</span><strong>${val}</strong></div>`).join('');
-    // Bài khử nhiễu có thể so sánh chất lượng tại ba hạng.
-    if (denoise) {
-      // Tìm khối so sánh trong giao diện.
-      const comparison = query('[data-area="comparison"]');
-      // Ẩn khối khi thiếu ảnh tham chiếu.
-      comparison.hidden = !result.comparison.length;
-      // Chỉ dựng các nút chọn nhanh khi có số đo.
-      comparison.innerHTML = result.comparison.length ? `<h3>Cùng nhiễu, ba mức k</h3><div class="actions">` +
-        // Mỗi nút mang k để xử lý nhấp và PSNR để người xem so sánh.
-        result.comparison.map(({k, psnr}) => `<button type="button" data-use-rank="${k}">k = ${k} · ${format(psnr)} dB</button>`).join('') + '</div>' : '';
-    }
     // Vẽ phổ hoặc đường theo chế độ hiện tại.
     drawPlot(result);
     // Hiện từng số hạng nếu Worker có trả ảnh thành phần.
-    if (compression && result.components) drawComponents(result);
+    if (result.components) drawComponents(result);
     // Nhận cửa sổ nhỏ của ma trận đang khảo sát.
     const m = result.matrix;
     // Chặn hàng đầu theo số hàng của ma trận.
     input('row').max = m.rows;
     // Chặn cột đầu theo số cột.
     input('col').max = m.cols;
+    // Khi đổi ma trận, điểm bắt đầu có thể nằm ngoài kích thước mới.
+    if (value('row') > m.rows) input('row').value = m.rows;
+    if (value('col') > m.cols) input('col').value = m.cols;
     // Khi ghi nhãn, cộng 1 để khớp cách đánh số trong sách.
     label('matrixTitle', `${m.rows} × ${m.cols} · bắt đầu ở hàng ${m.startRow + 1}, cột ${m.startCol + 1}`);
     // Tạo tiêu đề cột theo vị trí thực trong ma trận đầy đủ.
@@ -836,13 +697,13 @@ function mount(root, kind) {
     // Lấy canvas dùng chung cho các loại đồ thị.
     const canvas = query('[data-chart]');
     // Phổ trong phần nén được biểu diễn bằng cột.
-    const bars = compression && mode === 'spectrum';
+    const bars = mode === 'spectrum';
     // Tra tiêu đề bằng khóa chế độ.
     label('plotTitle', {
       spectrum: 'Giá trị kỳ dị', energy: 'Năng lượng tích lũy', mse: 'MSE theo k', count: 'Số hệ số theo k',
     }[mode]);
     // Chú giải hai nhóm màu chỉ áp dụng cho biểu đồ cột.
-    if (compression) query('[data-area="spectrum-legend"]').hidden = !bars;
+    query('[data-area="spectrum-legend"]').hidden = !bars;
     // Tách riêng cách vẽ phổ nén để thấy ranh giới k.
     if (bars) {
       // Lấy hạng k theo kênh hiện tại.
@@ -873,8 +734,6 @@ function mount(root, kind) {
     const description = mode === 'mse' ? 'Sai số trung bình theo mọi pixel và kênh, trước lượng tử hóa'
       // Số hệ số tính chung cho tất cả các kênh.
       : mode === 'count' ? 'Số hệ số lưu theo k trên tất cả các kênh'
-      // Khi có phổ sạch, chú giải phân biệt hai đường.
-      : result.cleanSpectrum ? 'Xanh · ảnh nhiễu   Nâu · ảnh sạch'
       // Trường hợp còn lại dùng hạng số để giải thích phổ.
       : 'Hạng số của kênh đang xem · ' + result.rank;
     // Cập nhật dòng chú giải dưới biểu đồ.
@@ -887,102 +746,44 @@ function mount(root, kind) {
   async function chooseSource(files = [], sourceLabel) {
     // Mỗi lần đổi nguồn được cấp một phiên riêng.
     const version = ++sourceVersion;
-    // Đặt lại nhóm hạng 1 trước khi đọc ảnh mới.
-    if (compression) {
-      // Bắt đầu xem từ σ₁.
-      componentStart = 0;
-      // Chờ biết kích thước mới trước khi cho đổi k.
-      input('rank').disabled = true;
-      // Khóa nút xem nhóm trước.
-      query('[data-action="components-prev"]').disabled = true;
-      // Khóa nút xem nhóm kế tiếp.
-      query('[data-action="components-next"]').disabled = true;
-      // Xóa các hình của ảnh cũ.
-      query('[data-area="components"]').replaceChildren();
-      // Thay khoảng chỉ số cũ bằng trạng thái chờ.
-      label('componentRange', 'Đang chờ dữ liệu ảnh…');
-    }
+    stopWorker();
+    lockResults();
+    componentStart = 0;
+    // Xóa các hình của ảnh cũ.
+    query('[data-area="components"]').replaceChildren();
+    // Thay khoảng chỉ số cũ bằng trạng thái chờ.
+    label('componentRange', 'Đang chờ dữ liệu ảnh…');
     // Trả nhãn clipboard về hướng dẫn mặc định.
-    if (acceptsClipboard) label('clipboard', 'Bạn cũng có thể nhấn Ctrl+V trong tab này.');
+    label('clipboard', 'Bạn cũng có thể nhấn Ctrl+V trong tab này.');
     // Ngăn thay đổi điều khiển kích hoạt phân rã trên ảnh cũ.
     sourceLoading = true;
-    // Xác định có cần giải mã nhiều khung cùng kích thước hay không.
-    const sequence = background && input('method').value === 'sequence';
     // Lưu lựa chọn mẫu trước các lệnh bất đồng bộ.
     const preset = input('sample').value;
     // Tra thông tin mẫu mèo khi đang nén ảnh.
-    const cat = compression ? catSamples[preset] : undefined;
-    // Làm mất hiệu lực của tất cả phản hồi tính toán trước đó.
-    ++modelVersion;
-    // Ngừng Worker cũ nếu có.
-    worker?.terminate();
-    // Chưa có thừa số cho nguồn mới.
-    prepared = false;
-    // Xóa cờ bận của Worker vừa dừng.
-    pending = false;
-    // Hủy lịch vẽ có thể còn dùng dữ liệu cũ.
-    if (queued) cancelAnimationFrame(queued);
-    // Đưa mã lịch về trạng thái trống.
-    queued = 0;
+    const cat = catSamples[preset];
     // Phân biệt đọc tệp và tạo ảnh mẫu.
     label('status', files.length ? 'Đang đọc ảnh…' : 'Đang tạo mẫu…');
-    // Chặn tải kết quả trước khi có ảnh mới.
-    query('[data-action="download"]').disabled = true;
     // Gom lỗi tải, giải mã và kiểm tra kích thước để xử lý dự phòng.
     try {
       // Giữ dữ liệu cục bộ đến khi đọc xong toàn bộ nguồn.
-      let frames;
+      let frame;
       // Ưu tiên ảnh người dùng cung cấp.
-      if (files.length) {
-        // Giới hạn độ dài chuỗi để kiểm soát lượng tính toán.
-        if (sequence && (files.length < 2 || files.length > 24)) throw new Error('Chọn từ 2 đến 24 ảnh cùng góc chụp.');
-        // Bắt đầu với danh sách khung rỗng.
-        frames = [];
-        // Giải mã tuần tự để giữ thứ tự tệp và giảm bộ nhớ tạm.
-        for (const file of files) {
-          // Dừng sớm nếu người dùng đã chuyển tab hoặc đổi nguồn.
-          if (disposed || sourceVersion !== version) return;
-          // Chuỗi dùng cạnh tối đa 144, ảnh đơn tối đa 192 pixel.
-          frames.push(await uploadedFrame(file, sequence ? 144 : 192));
-        }
-        // Kiểm tra số hàng và cột trước khi ghép các vectơ khung.
-        if (sequence && frames.some(f => f.width !== frames[0].width || f.height !== frames[0].height)) {
-          // Các cột của cùng một ma trận cần biểu diễn cùng vị trí pixel.
-          throw new Error('Các ảnh trong chuỗi phải có cùng kích thước xử lý và cùng góc chụp.');
-        }
-      // Nếu thiếu tệp chuỗi, dựng chuỗi mô phỏng.
-      } else if (sequence) frames = sequenceSample(preset);
-      // Mẫu mặc định dùng ảnh cắt từ hình minh họa.
-      else if (preset === 'cameraman') frames = [await cameramanFrame()];
-      // Hai mẫu mèo dùng chung bộ giải mã.
-      else if (cat) frames = [await catFrame(preset)];
-      // Mẫu còn lại được vẽ trực tiếp ở kích thước 160 × 112.
-      else frames = [createFrame(160, 112, (g, w, h) => background
-        // Chọn cảnh theo bài và mức chi tiết được yêu cầu.
-        ? stillBackground(g, w, h, preset) : landscape(g, w, h, preset === 'texture'))];
+      if (files.length) frame = await uploadedFrame(files[0], 192);
+      else if (preset === 'cameraman') frame = await cameramanFrame();
+      else if (cat) frame = await catFrame(preset);
+      else frame = createFrame(160, 112, (g, w, h) => landscape(g, w, h, preset === 'texture'));
       // Kiểm tra lại phiên sau khi chờ giải mã để tránh ghi đè ảnh vừa chọn.
       if (version !== sourceVersion || disposed) return;
       // Cho phép bắt đầu tính toán.
       sourceLoading = false;
-      // Thay nguồn hiện tại bằng toàn bộ khung đã đọc xong.
-      frameData = frames;
-      // Điều chỉnh các giới hạn chọn khung khi nạp chuỗi.
-      if (sequence) {
-        // Số khung học không thể vượt số ảnh hiện có.
-        input('frames').max = frames.length;
-        // Mặc định dùng toàn bộ chuỗi.
-        input('frames').value = frames.length;
-        // Giới hạn khung cần quan sát.
-        input('frame').max = frames.length;
-        // Bắt đầu ở khung 7 hoặc khung cuối nếu chuỗi ngắn.
-        input('frame').value = Math.min(7, frames.length);
-      }
+      // Chỉ thay nguồn khi ảnh đã đọc xong.
+      frameData = frame;
       // Chọn tên mô tả cho nguồn ảnh có sẵn.
       const sampleLabel = cat?.label ?? (preset === 'cameraman' ? 'Người quay phim' : 'Mẫu dựng tại máy');
       // Ưu tiên nhãn clipboard, sau đó tới tên tệp hoặc tên mẫu.
-      label('source', (sourceLabel ?? (files.length ? (sequence ? files.length + ' ảnh tải lên' : files[0].name) : sampleLabel)) +
+      label('source', (sourceLabel ?? files[0]?.name ?? sampleLabel) +
         // Ghi kích thước thực sau khi cắt hoặc thu nhỏ.
-        ` · ${frames[0].width} × ${frames[0].height}`);
+        ` · ${frame.width} × ${frame.height}`);
       // Đồng bộ điều khiển với nguồn mới.
       synchronize();
       // Bắt đầu tính phân rã trong Worker.
@@ -1016,15 +817,8 @@ function mount(root, kind) {
     }
   }
 
-  // Giữ mã bộ hẹn giờ đang trì hoãn việc tính lại.
-  let prepareTimer;
-  // Hủy lần tính cũ khi có tham số khác hoặc khi rời tab.
-  function clearPrepare() { clearTimeout(prepareTimer); }
-
   // Đưa ảnh dán vào cùng quy trình với ảnh tải từ đĩa.
   function loadPastedImage(image) {
-    // Bỏ lần tính đang chờ của ảnh cũ.
-    clearPrepare();
     // Xóa tên tệp cũ vì nguồn mới là clipboard.
     input('files').value = '';
     // Khởi động đọc bất đồng bộ với nhãn riêng cho ảnh dán.
@@ -1110,7 +904,7 @@ function mount(root, kind) {
     // Bỏ qua phần tử không thuộc nhóm điều khiển.
     if (!id) return;
     // Thanh kéo và ô nhập hạng của phần nén dùng cùng hàm xử lý.
-    if (compression && ['rank', 'rankNumber'].includes(id)) {
+    if (['rank', 'rankNumber'].includes(id)) {
       // Cho phép xóa số cũ trước khi nhập số mới.
       if (event.target.value === '') return;
       // Đổi giá trị từ chuỗi sang số.
@@ -1120,14 +914,12 @@ function mount(root, kind) {
       // Tránh gửi yêu cầu dựng hai lần.
       return;
     }
-    // Thay mẫu hoặc phương pháp làm thay đổi nguồn.
-    if (id === 'sample' || id === 'method') {
+    // Đổi mẫu ảnh sẽ tạo ma trận mới.
+    if (id === 'sample') {
       // Tra chế độ màu đi kèm hai ảnh mèo.
-      const cat = compression && catSamples[input('sample').value];
+      const cat = catSamples[input('sample').value];
       // Tự chọn RGB cho mèo màu và một kênh cho mèo xám.
       if (cat) input('color').value = cat.color;
-      // Hủy lịch phân rã trước khi đổi nguồn.
-      clearPrepare();
       // Bỏ tệp tải lên khi chuyển về mẫu.
       input('files').value = '';
       // Cập nhật các ô phụ thuộc lựa chọn mới.
@@ -1136,43 +928,21 @@ function mount(root, kind) {
       chooseSource();
     // Nhánh mở tệp từ máy.
     } else if (id === 'files') {
-      // Ngăn bộ hẹn cũ can thiệp lúc đọc tệp.
-      clearPrepare();
       // Sao chép FileList thành mảng để dùng ổn định trong quá trình đọc.
       const files = Array.from(input('files').files);
       // Nếu hủy hộp chọn tệp, giữ nguyên ảnh hiện tại.
       if (files.length) chooseSource(files);
     // Những tham số này thay đổi ma trận đầu vào nên phải tính lại SVD.
-    } else if (['color', 'noise', 'noiseInput', 'seed', 'amount', 'frames'].includes(id)) {
+    } else if (id === 'color') {
       // Hiện đúng các tùy chọn phụ thuộc tham số vừa đổi.
       synchronize();
-      // Hủy lần tính đã hẹn trong lúc người dùng còn kéo.
-      clearPrepare();
-      // Với độ nhiễu và số khung, đợi 150 ms sau thay đổi cuối để gom yêu cầu.
-      prepareTimer = setTimeout(prepare, id === 'amount' || id === 'frames' ? 150 : 0);
+      prepare();
     // Phóng to chỉ thay đổi cách trình bày.
     } else if (id === 'zoom') {
       // CSS đổi tỷ lệ xem mà giữ nguyên dữ liệu ảnh.
       query('.image-panes').style.setProperty('--image-zoom', input('zoom').value);
-    // Thanh so sánh điều khiển phần ảnh phủ lên lớp gốc.
-    } else if (id === 'wipe') {
-      // Hiển thị vị trí mới của đường chia.
-      setReadout('wipe');
-      // Truyền tỷ lệ cho CSS để cắt lớp phủ.
-      query('.image-wipe').style.setProperty('--wipe', input('wipe').value + '%');
     // Các thay đổi còn lại dùng lại thừa số đã lưu.
     } else {
-      // Phản ánh thanh trượt vào ô nhập số.
-      if (id === 'rank') input('rankNumber').value = input('rank').value;
-      // Khi nhập tay, ép về hạng nguyên hợp lệ.
-      if (id === 'rankNumber') {
-        // Chờ người dùng nhập tiếp nếu ô còn trống.
-        if (input('rankNumber').value === '') return;
-        // Làm tròn k và để thanh trượt giới hạn giá trị.
-        input('rank').value = Math.round(value('rankNumber'));
-        // Khi xác nhận, ghi ngược giá trị đã chặn về ô nhập.
-        if (event.type === 'change') input('rankNumber').value = input('rank').value;
-      }
       // Cập nhật nhãn và quy tắc đang dùng.
       synchronize();
       // Nếu chỉ đổi loại đồ thị, tận dụng dữ liệu lần trước.
@@ -1193,21 +963,6 @@ function mount(root, kind) {
   }
   // Dùng một trình xử lý nhấp cho cả các nút được tạo sau.
   function click(event) {
-    // Tìm nút chọn nhanh hạng gần phần tử được bấm nhất.
-    const rankButton = event.target.closest('[data-use-rank]');
-    // Nếu người dùng chọn hạng qua ô so sánh, ưu tiên hạng đó.
-    if (rankButton) {
-      // Chuyển về quy tắc theo hạng.
-      input('rule').value = 'rank';
-      // Cập nhật cả hai cách nhập từ dữ liệu trên nút.
-      input('rank').value = input('rankNumber').value = rankButton.dataset.useRank;
-      // Cập nhật nhãn lựa chọn.
-      synchronize();
-      // Dựng ảnh với hạng vừa chọn.
-      requestRender();
-      // Kết thúc xử lý nút chọn hạng.
-      return;
-    }
     // Tìm nút hành động ngay cả khi người dùng bấm vào phần tử con.
     const actionButton = event.target.closest('[data-action]');
     // Đọc tên thao tác nếu có nút tương ứng.
@@ -1232,29 +987,22 @@ function mount(root, kind) {
     }
     // Đưa tab về cấu hình lúc mới mở.
     if (action === 'reset') {
-      // Hủy mọi lần tính đang đợi.
-      clearPrepare();
       // Khôi phục từng điều khiển đã lưu khi tạo giao diện.
       for (const item of defaults) {
         // Đặt giới hạn trước giá trị để tránh bị chặn theo giới hạn cũ.
         if (item.max !== null) item.control.max = item.max;
         // Phục hồi giá trị mặc định, kể cả tên mẫu.
         item.control.value = item.value;
-        // Ô đánh dấu lưu trạng thái riêng với chuỗi value.
-        if (item.control.type === 'checkbox') item.control.checked = item.checked;
       }
       // Bỏ tỷ lệ phóng to đặt bằng mã.
       query('.image-panes').style.removeProperty('--image-zoom');
-      // Trả đường chia ảnh về vị trí CSS mặc định.
-      if (compression) query('.image-wipe').style.removeProperty('--wipe');
       // Đồng bộ lại nhãn theo giá trị ban đầu.
       synchronize();
       // Đọc và phân rã ảnh mẫu ban đầu.
       chooseSource();
     // Xuất bản dựng hiện tại dưới dạng ảnh PNG.
     } else if (action === 'download') {
-      // Chọn ảnh trong suốt cho bài tách nền, ảnh dựng cho các bài khác.
-      const canvas = query(`[data-pane="${background ? 'result' : 'fit'}"] canvas`);
+      const canvas = query('[data-pane="fit"] canvas');
       // Mã hóa các pixel canvas bất đồng bộ.
       canvas.toBlob(blob => {
         // Không tạo liên kết khi mã hóa lỗi hoặc tab đã đóng.
@@ -1263,8 +1011,7 @@ function mount(root, kind) {
         const url = URL.createObjectURL(blob);
         // Dùng liên kết tạm để kích hoạt tải xuống.
         const link = document.createElement('a');
-        // Ghép tên tệp với mã bài.
-        link.download = 'svd-' + kind + '.png';
+        link.download = 'svd-compression.png';
         // Gắn URL tạm vào liên kết.
         link.href = url;
         // Bắt đầu tải về máy.
@@ -1279,12 +1026,7 @@ function mount(root, kind) {
   function cleanup() {
     // Báo các hàm đang chờ rằng tab đã đóng.
     disposed = true;
-    // Hủy lịch tính lại theo tham số.
-    clearPrepare();
-    // Dừng Worker và giải phóng ma trận.
-    worker?.terminate();
-    // Hủy lần dựng đang đợi nhịp vẽ.
-    if (queued) cancelAnimationFrame(queued);
+    stopWorker();
     // Ngừng xử lý thanh trượt.
     root.removeEventListener('input', onInput);
     // Ngừng theo dõi lựa chọn.
@@ -1292,9 +1034,9 @@ function mount(root, kind) {
     // Gỡ xử lý nhấp của vùng thí nghiệm.
     root.removeEventListener('click', click);
     // Trả thao tác dán cho tab kế tiếp.
-    if (acceptsClipboard) document.removeEventListener('paste', onPaste);
+    document.removeEventListener('paste', onPaste);
     // Tránh để phím mũi tên tiếp tục thay đổi hạng sau khi rời tab.
-    if (compression) document.removeEventListener('keydown', onRankKey);
+    document.removeEventListener('keydown', onRankKey);
   }
   // Bắt thay đổi tức thời từ các ô con.
   root.addEventListener('input', onInput);
@@ -1303,31 +1045,13 @@ function mount(root, kind) {
   // Bắt thao tác trên nút bằng cơ chế nổi bọt sự kiện.
   root.addEventListener('click', click);
   // Đăng ký phím dán trên toàn tài liệu khi bài hỗ trợ.
-  if (acceptsClipboard) document.addEventListener('paste', onPaste);
+  document.addEventListener('paste', onPaste);
   // Cho phép đổi k bằng mũi tên ngay cả khi thanh trượt chưa được chọn.
-  if (compression) document.addEventListener('keydown', onRankKey);
+  document.addEventListener('keydown', onRankKey);
   // Đồng bộ giao diện trước khi đọc ảnh.
   synchronize();
   // Nạp mẫu ban đầu khi mở tab.
   chooseSource();
   // Trả hàm dọn dẹp để bộ điều hướng gọi khi chuyển bước.
   return cleanup;
-}
-
-// Điểm vào của bước Nén ảnh trong trình chiếu.
-export function mountCompression(root) {
-  // Khởi tạo giao diện với cấu hình nén ảnh.
-  return mount(root, 'compression');
-}
-
-// Điểm vào dùng chung cho bài khử nhiễu.
-export function mountDenoise(root) {
-  // Chọn bộ điều khiển và dữ liệu khử nhiễu.
-  return mount(root, 'denoise');
-}
-
-// Điểm vào của bài tách nền ảnh tĩnh hoặc chuỗi.
-export function mountBackground(root) {
-  // Chọn cách ghép ma trận theo phương pháp tách nền.
-  return mount(root, 'background');
 }
