@@ -21,6 +21,8 @@ class LabHandler(SimpleHTTPRequestHandler):
         **SimpleHTTPRequestHandler.extensions_map,
         # Khai báo rõ định dạng của cả mã giao diện và Web Worker.
         ".mjs": "text/javascript",
+        ".py": "text/plain; charset=utf-8",
+        ".wasm": "application/wasm",
         # Kiểu nội dung cho video WebM nếu dùng làm tài nguyên.
         ".webm": "video/webm",
         # Kiểu nội dung cho ảnh WebP.

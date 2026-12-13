@@ -1,4 +1,4 @@
-// Tạo và giải mã ảnh đầu vào trước khi chuyển dữ liệu sang images-worker.mjs.
+// Tạo và giải mã ảnh đầu vào trước khi chuyển dữ liệu sang Worker Python.
 import { createFrame, landscape, uploadedFrame, catSamples, catFrame, cameramanFrame } from './image-sources.mjs';
 
 // Giao diện ảnh. Luồng chính đi từ chooseSource → prepare → schedule → present.
@@ -31,7 +31,8 @@ function put(canvas, data, w, h) {
   // Cập nhật chiều cao trước khi ghi vì đổi cỡ sẽ xóa canvas.
   canvas.height = h;
   // Ghi trực tiếp các byte màu, bắt đầu từ pixel (0, 0).
-  canvas.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0);
+  const pixels = new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength);
+  canvas.getContext('2d').putImageData(new ImageData(pixels, w, h), 0, 0);
 }
 
 // Tím đánh dấu các giá trị kỳ dị được giữ.
@@ -107,16 +108,9 @@ function plotCompressionSpectrum(canvas, values, k) {
 function plot(canvas, result, mode) {
   // Đường sai số và số hệ số có cả điểm k = 0.
   const isCurve = mode === 'mse' || mode === 'count';
-  // Lấy kích thước ảnh và danh sách hạng theo từng kênh.
-  const {width, height, ks, channel} = result;
-  // Chọn hạng ứng với kênh đang xem.
-  const k = ks[channel];
-  // Khi xem MSE, dùng đường sai số đã tính trong Worker.
-  const spectrum = mode === 'mse' ? result.curve : mode === 'count'
-    // Số hệ số của mỗi thành phần bằng chiều dài u, chiều dài v và một σ cho mỗi kênh.
-    ? Float64Array.from(result.curve, (_, rank) => rank * (width + height + 1) * ks.length)
-    // Các chế độ còn lại dùng trực tiếp dãy σ.
-    : result.spectrum;
+  const k = result.ks[result.channel];
+  // Python tính các đường theo hạng cùng với phân rã của ảnh.
+  const spectrum = {mse: result.curve, count: result.countCurve, energy: result.energyCurve}[mode];
   // Lấy ngữ cảnh vẽ của canvas.
   const g = canvas.getContext('2d');
   // Chiều rộng vùng vẽ tính bằng pixel.
@@ -166,18 +160,11 @@ function plot(canvas, result, mode) {
   }
   // Vẽ một dãy số theo màu được chỉ định.
   function draw(values, color) {
-    // Tổng σ² là bình phương chuẩn Frobenius của ma trận.
-    const sum = mode === 'energy' ? values.reduce((n, s) => n + s * s, 0) : 0;
-    // Ban đầu chưa giữ thành phần nào.
-    let cumulative = 0;
     // Khởi tạo đường gấp khúc.
     g.beginPath();
     // Mỗi phần tử tạo một điểm trên đường.
     values.forEach((value, i) => {
-      // Cộng thêm năng lượng của thành phần hiện tại.
-      cumulative += value * value;
-      // Chuẩn hóa theo tổng năng lượng hoặc theo tung độ lớn nhất.
-      const relative = mode === 'energy' ? (sum ? cumulative / sum : 0) : value / max;
+      const relative = value / max;
       // Đổi tỷ lệ vừa tính thành tọa độ trên canvas.
       const y = bottom - relative * extent;
       // Đặt bút tại điểm đầu.
@@ -394,7 +381,7 @@ export function mountCompression(root) {
   // Số thứ tự lần dựng mới nhất được yêu cầu.
   let latestRender = 0;
   // Đánh dấu Worker đang dựng ảnh.
-  let pending = false;
+  let pending = 0;
   // Mã lịch vẽ, bằng 0 khi chưa đặt lịch.
   let queued = 0;
   // Chỉ cho dựng ảnh khi các thừa số SVD đã sẵn sàng.
@@ -496,13 +483,11 @@ export function mountCompression(root) {
     list.querySelectorAll('canvas').forEach((canvas, i) => put(canvas, items[i].pixels, width, height));
   }
 
-  // Đổi ảnh, đổi số kênh hoặc đóng tab đều làm mất hiệu lực phiên cũ.
-  function stopWorker() {
+  // Đổi nguồn làm mất hiệu lực mọi yêu cầu cũ, vẫn dùng lại môi trường Python.
+  function invalidateModel() {
     ++modelVersion;
-    worker?.terminate();
-    worker = undefined;
     prepared = false;
-    pending = false;
+    pending = 0;
     if (queued) cancelAnimationFrame(queued);
     queued = 0;
     lastResult = undefined;
@@ -517,61 +502,61 @@ export function mountCompression(root) {
     query('[data-action="download"]').disabled = true;
   }
 
+  function failWorker(message) {
+    invalidateModel();
+    worker?.terminate();
+    worker = undefined;
+    lockResults();
+    label('status', message);
+  }
+
+  function receive({data}) {
+    // Lượt dựng và phiên nguồn có mã riêng để bỏ qua kết quả cũ.
+    if (disposed) return;
+    if (data.action === 'prepare' && data.id !== modelVersion) return;
+    if (data.action === 'render' && data.id !== pending) return;
+    if (data.error) {
+      failWorker('Lỗi tính toán · ' + data.error);
+      return;
+    }
+    if (data.action === 'prepare') {
+      factorTime = data.milliseconds;
+      prepared = true;
+      requestRender();
+    } else if (data.action === 'render') {
+      pending = 0;
+      if (data.id === latestRender) present(data.result, data.milliseconds);
+      else schedule();
+    }
+  }
+
   // Chỉ phân rã lại khi nguồn hoặc cách tách kênh thay đổi.
   function prepare() {
     if (!frameData || disposed || sourceLoading) return;
-    stopWorker();
+    invalidateModel();
     lockResults();
-    const current = modelVersion;
-    // Tách tính toán nặng sang luồng riêng để thao tác giao diện vẫn mượt.
-    worker = new Worker(new URL('./images-worker.mjs', import.meta.url), {type: 'module'});
-    // Thông báo bước phân rã.
-    label('status', 'Đang tính SVD…');
-    // Nhận phản hồi từ Worker phân rã hoặc dựng ảnh.
-    worker.onmessage = ({data}) => {
-      // Bỏ qua phản hồi đến muộn sau khi đổi nguồn hoặc rời tab.
-      if (current !== modelVersion || disposed) return;
-      // Kiểm tra lỗi tính toán do Worker báo.
-      if (data.error) {
-        // Bỏ trạng thái bận để lần thử sau có thể chạy.
-        pending = false;
-        // Hiển thị nguyên nhân tính toán thất bại.
-        label('status', 'Lỗi tính toán · ' + data.error);
-        // Dừng xử lý vì không có dữ liệu hợp lệ.
+    if (!worker) {
+      label('status', 'Đang khởi tạo Python và NumPy…');
+      const failure = 'Không tải được bộ xử lý ảnh. Kiểm tra kết nối và thử lại.';
+      try {
+        worker = new Worker(new URL('../workers/python-worker.mjs', import.meta.url), {
+          type: 'module',
+          name: new URLSearchParams(location.search).has('offline') ? 'offline' : 'svd',
+        });
+      } catch {
+        failWorker(failure);
         return;
       }
-      // Phản hồi prepare nghĩa là Worker đã lưu U, σ và Vᵀ.
-      if (data.action === 'prepare') {
-        // Lưu thời gian tính SVD một lần cho nguồn này.
-        factorTime = data.milliseconds;
-        // Cho phép dựng các hạng khác nhau.
-        prepared = true;
-        // Yêu cầu ảnh đầu tiên theo tham số hiện tại.
-        requestRender();
-      // Các phản hồi thành công khác chứa ảnh dựng.
-      } else {
-        // Worker đã xử lý xong yêu cầu trước.
-        pending = false;
-        // Chỉ hiển thị ảnh khớp với lần thay đổi gần nhất.
-        if (data.id === latestRender) present(data.result, data.milliseconds);
-        // Nếu đã đổi k khi Worker bận, dựng lại với k mới.
-        else schedule();
-      }
-    };
-    // Xử lý lỗi tải hoặc chạy mô-đun Worker.
-    worker.onerror = () => {
-      // Lỗi của phiên cũ không ảnh hưởng phiên đang xem.
-      if (current !== modelVersion || disposed) return;
-      // Ngừng gửi yêu cầu dựng khi Worker bị lỗi.
-      prepared = false;
-      // Xóa trạng thái chờ phản hồi.
-      pending = false;
-      // Nhắc mở qua máy chủ để trình duyệt tải được Worker dạng mô-đun.
-      label('status', 'Không tải được bộ xử lý ảnh. Mở web bằng localhost rồi thử lại.');
-    };
-    // Gửi khung ảnh một lần cho mỗi đợt phân rã.
+      worker.onmessage = receive;
+      worker.onerror = () => failWorker(failure);
+    } else {
+      label('status', 'Đang tính SVD…');
+    }
+    // Truyền dữ liệu thuần để Python đọc được cả ba trường của ImageData.
+    const {data, width, height} = frameData;
+    const pixels = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     worker.postMessage({
-      action: 'prepare', id: current, frames: [frameData], color: input('color').value,
+      action: 'prepare', id: modelVersion, frames: [{data: pixels, width, height}], color: input('color').value,
     });
   }
 
@@ -584,7 +569,7 @@ export function mountCompression(root) {
       // Đánh dấu lịch vừa được thực hiện.
       queued = 0;
       // Chờ phản hồi trước khi gửi lượt dựng tiếp theo.
-      pending = true;
+      pending = latestRender;
       // Dùng mã lượt dựng để nhận ra kết quả lỗi thời.
       worker.postMessage({action: 'render', id: latestRender, parameters: {
         // Vị trí nhóm ma trận hạng 1 chỉ cần trong phần nén.
@@ -632,13 +617,13 @@ export function mountCompression(root) {
     // Đặt cận trên cho tổng các thành phần hạng 1.
     label('formulaLimit', kept);
     // Ma trận toàn 0 có tỷ lệ năng lượng không xác định.
-    label('spectrumEnergy', result.energy === null ? '—' : number.format(result.energy * 100) + '%');
+    label('spectrumEnergy', result.energy == null ? '—' : number.format(result.energy * 100) + '%');
     // Lấy thanh đo năng lượng có thang từ 0 tới 1.
     const progress = query('#compression-energy-meter');
     // Dùng tỷ lệ chưa nhân 100 để thanh đo hiển thị đúng.
     progress.value = result.energy ?? 0;
     // Đọc tỷ lệ dưới dạng phần trăm cho trình đọc màn hình.
-    progress.setAttribute('aria-valuetext', result.energy === null ? 'Không xác định' : number.format(result.energy * 100) + '%');
+    progress.setAttribute('aria-valuetext', result.energy == null ? 'Không xác định' : number.format(result.energy * 100) + '%');
     // Cập nhật các số bên cạnh thanh trượt sau khi chặn giới hạn.
     for (const id of imageLabels) setReadout(id);
     // Hiển thị riêng chi phí phân rã và chi phí dựng ảnh.
@@ -652,9 +637,9 @@ export function mountCompression(root) {
     // Đối chiếu số hệ số SVD cần lưu với số giá trị ảnh gốc.
     metrics.push(['Hệ số SVD / pixel-kênh', `${format(result.savedCount)} / ${format(result.originalCount)}`],
       // Tỷ lệ giảm có thể âm nếu dùng quá nhiều thành phần.
-      ['Mức giảm hệ số', format(100 * (1 - result.savedCount / result.originalCount)) + '%'],
+      ['Mức giảm hệ số', format(result.reduction) + '%'],
       // Với k = 0, không chia cho số hệ số bằng 0.
-      ['Hệ số nén', result.savedCount ? format(result.originalCount / result.savedCount) + '×' : '—']);
+      ['Hệ số nén', result.savedCount ? format(result.ratio) + '×' : '—']);
     // Đánh giá PSNR sau khi dựng lại ảnh.
     metrics.push(['PSNR bản dựng', format(result.metricAfter.psnr) + ' dB'],
       // Ghi thêm MSE sau xử lý để đối chiếu.
@@ -746,7 +731,7 @@ export function mountCompression(root) {
   async function chooseSource(files = [], sourceLabel) {
     // Mỗi lần đổi nguồn được cấp một phiên riêng.
     const version = ++sourceVersion;
-    stopWorker();
+    invalidateModel();
     lockResults();
     componentStart = 0;
     // Xóa các hình của ảnh cũ.
@@ -1026,7 +1011,8 @@ export function mountCompression(root) {
   function cleanup() {
     // Báo các hàm đang chờ rằng tab đã đóng.
     disposed = true;
-    stopWorker();
+    invalidateModel();
+    worker?.terminate();
     // Ngừng xử lý thanh trượt.
     root.removeEventListener('input', onInput);
     // Ngừng theo dõi lựa chọn.

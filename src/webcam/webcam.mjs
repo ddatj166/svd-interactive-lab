@@ -1,5 +1,5 @@
 // Cảnh được dựng theo thời gian, độc lập với hạng k đang chọn.
-import { studyConfig, studyFrame, toVector } from './webcam-simulation.mjs';
+import { studyConfig, studyFrame } from './webcam-simulation.mjs';
 
 const dimensions = new Intl.NumberFormat('vi-VN');
 // Mức xám 8 bit nằm từ 0 đến 255, nên thanh ngưỡng dừng ở 255.
@@ -11,8 +11,6 @@ const webcamCaptureDurationMs = 5_000;
 const sampleLimits = { min: 2, max: 150 };
 // Gắn tên trường, giới hạn và số mẫu mặc định vào ô nhập số.
 const sampleInput = (key) => `<input type="number" data-${key} min="${sampleLimits.min}" max="${sampleLimits.max}" step="1" value="${defaultSampleCount}">`;
-// Chia trục độ lớn phần dư thành 48 khoảng để đếm pixel.
-const residualBins = 48;
 // Mỗi mốc màu có dạng [độ lớn phần dư, đỏ, lục, lam].
 const residualColors = [
   // Dùng tông xanh cho vùng ít khác nền, chuyển sang vàng khi sai khác tăng.
@@ -175,10 +173,8 @@ export function mountWebcam(root) {
   let serial = 0;
   // Lưu yêu cầu đang xử lý để ghép đúng kết quả với khung gốc.
   let pending;
-  // Trong lúc thu, mỗi phần tử là một cột của ma trận nền D.
+  // Thu các mảng RGBA, sau đó chuyển quyền sở hữu cho Worker.
   let captureFrames;
-  // Giữ tập mẫu đã thu đủ để gửi đi học và hiển thị số mẫu.
-  let frames;
   // Kết quả học chứa phổ kỳ dị và hạng số của D.
   let trained;
   // Ghi nhớ khung mới nhận để tính lại khi đổi thông số.
@@ -222,7 +218,7 @@ export function mountWebcam(root) {
   // Đồng bộ giao diện với nguồn hình, tiến độ học và khung đang xử lý.
   function updateControls() {
     // Đang chờ nếu còn thu mẫu hoặc đã gửi mẫu nhưng chưa nhận kết quả học.
-    const waiting = Boolean(captureFrames || (frames && !trained));
+    const waiting = Boolean(captureFrames || pending?.kind === 'learn');
     // Cho phép cùng một nút bật và dừng camera.
     get('quick-camera').textContent = source === 'camera' ? 'Dừng camera' : 'Bật camera';
     // Chỉ camera thật cần người dùng chủ động bấm thu nền trống.
@@ -403,7 +399,7 @@ export function mountWebcam(root) {
     canvas.setAttribute('aria-label', `Phổ giá trị kỳ dị. Giữ ${k} hướng nền`);
   }
 
-  // Đếm pixel theo độ lớn phần dư và tách riêng phần vượt ngưỡng.
+  // Vẽ phân bố do NumPy tính trên cùng phần dư và mặt nạ.
   function drawQuickHistogram(result) {
     // Chọn canvas phân bố phần dư.
     const canvas = quickHistogram;
@@ -411,25 +407,13 @@ export function mountWebcam(root) {
     const context = canvas.getContext('2d');
     // Xóa phân bố của khung trước.
     context.clearRect(0, 0, canvas.width, canvas.height);
-    // Mỗi phần tử đếm tổng số pixel trong một khoảng.
-    const bins = new Uint32Array(residualBins);
-    // Mảng thứ hai chỉ đếm pixel được giữ lại trong cùng khoảng.
-    const above = new Uint32Array(residualBins);
-    // Duyệt các sai số của khung đã xử lý.
-    for (let i = 0; i < result.residual.length; i++) {
-      // Chia trục 0–255 thành các khoảng đều, gom cả phần vượt thang vào khoảng cuối.
-      const bin = Math.min(residualBins - 1, Math.floor(Math.abs(result.residual[i]) * residualBins / maxResidualThreshold));
-      // Đếm pixel này vào tổng của khoảng.
-      bins[bin]++;
-      // Nếu mặt nạ giữ pixel, tăng thêm số đếm tiền cảnh.
-      if (result.mask[i]) above[bin]++;
-    }
+    const { bins, above } = result;
     // Dùng số đếm lớn nhất làm chuẩn chiều cao, tối thiểu là 1 để tránh chia cho 0.
     const peak = Math.max(1, ...bins);
     // Dành 19 pixel dưới đáy cho nhãn trục.
     const bottom = canvas.height - 19;
     // Chia đều chiều ngang cho 48 cột.
-    const bar = canvas.width / residualBins;
+    const bar = canvas.width / bins.length;
     // Duyệt các khoảng từ sai khác nhỏ đến lớn.
     for (let i = 0; i < bins.length; i++) {
       // Chiều cao toàn cột tỉ lệ với tổng số pixel trong khoảng.
@@ -546,17 +530,15 @@ export function mountWebcam(root) {
 
   // Xóa mô hình đã học nhưng vẫn cho phép thu lại trên nguồn hiện tại.
   function clearLearning() {
-    // Dừng ngay phép tính và giải phóng cơ sở lưu trong Worker cũ.
-    worker?.terminate();
-    // Bỏ tham chiếu tới các yêu cầu, mẫu, mô hình và ảnh thuộc lần học trước.
-    worker = pending = captureFrames = frames = trained = lastInput = frozen = lastResult = undefined;
+    // Tái sử dụng Pyodide giữa các đợt thu, nhưng giải phóng mô hình và trạng thái sáng.
+    if (worker && (pending || trained)) worker.postMessage({ id: ++serial, kind: 'reset' });
+    pending = captureFrames = trained = lastInput = frozen = lastResult = undefined;
     // Hủy yêu cầu tính lại của khung cũ.
     dirty = false;
     // Xóa các ảnh suy ra từ mô hình vừa bỏ.
     for (const context of [quickSvdContext, quickHeatContext, quickForegroundContext]) context.clearRect(0, 0, width, height);
     // Xóa cả biểu đồ sai số để tránh nhầm với mô hình mới.
     quickHistogram.getContext('2d').clearRect(0, 0, quickHistogram.width, quickHistogram.height);
-    // Bỏ số đếm dưới mặt nạ.
     // Bỏ số đếm dưới vật thể.
     get('quick-foreground-count').textContent = '';
     // Xóa phổ vì lúc này chưa có giá trị kỳ dị.
@@ -585,7 +567,7 @@ export function mountWebcam(root) {
     video.removeAttribute('src');
     // Đưa bộ phát về trạng thái ban đầu.
     video.load();
-    // Xóa dữ liệu nền và dừng Worker tương ứng.
+    // Xóa dữ liệu nền của nguồn vừa đóng.
     clearLearning();
     // Xóa ảnh đầu vào cuối cùng khi camera ngừng phát.
     quickInputContext.clearRect(0, 0, width, height);
@@ -603,15 +585,19 @@ export function mountWebcam(root) {
     reprocess();
   }
 
-  // Tạo kênh làm việc với luồng nền chịu trách nhiệm tính SVD và tách ảnh.
-  function initializeWorker() {
-    // Tìm mô-đun Worker tương đối với tệp hiện tại, độc lập vị trí trang HTML.
-    const current = new Worker(new URL('./webcam-worker.mjs?v=15', import.meta.url), { type: 'module' });
+  // Một Worker cho tới khi rời tab. Sau lỗi, lần thử tiếp theo tạo Worker mới.
+  function getWorker() {
+    if (worker) return worker;
+    const current = new Worker(new URL('../workers/python-worker.mjs', import.meta.url), {
+      type: 'module',
+      name: new URLSearchParams(location.search).has('offline') ? 'offline' : 'svd',
+    });
     // Ghi nhớ Worker đang hoạt động để nhận diện phản hồi cũ.
     worker = current;
     // Dùng chung một cách xử lý khi khởi chạy hoặc tính toán thất bại.
     const fail = (message) => {
-      // Bỏ mô hình dở dang để lần thu sau có thể khởi động lại.
+      current.terminate();
+      worker = undefined;
       clearLearning();
       // Đưa thông báo lỗi lên thanh trạng thái.
       status(message, 'error');
@@ -621,12 +607,15 @@ export function mountWebcam(root) {
       // Chỉ báo lỗi nếu Worker gây lỗi vẫn thuộc phiên hiện tại.
       if (worker === current) fail('Không khởi chạy được Worker SVD.');
     };
+    current.onmessageerror = () => {
+      if (worker === current) fail('Không đọc được kết quả từ Worker SVD.');
+    };
     // Mỗi phản hồi từ Worker có loại tác vụ và mã yêu cầu đi kèm.
     current.onmessage = ({ data }) => {
       // Bỏ phản hồi muộn sau khi đổi Worker hoặc rời tab.
       if (worker !== current || disposed) return;
-      // Chỉ xử lý câu trả lời đúng mã đang chờ, bỏ dữ liệu chế độ xem riêng từng vectơ.
-      if (data.kind === 'mode' || !pending || data.id !== pending.id) return;
+      // Lệnh reset và các phản hồi của nguồn cũ có mã yêu cầu khác.
+      if (!pending || data.id !== pending.id) return;
       // Giữ tham số đã gửi để kết quả khớp với chính khung được xử lý.
       const request = pending;
       // Đánh dấu Worker sẵn sàng nhận yêu cầu tiếp theo.
@@ -660,8 +649,7 @@ export function mountWebcam(root) {
       }
       // Ghép kết quả tách nền với thông tin đầu vào của cùng yêu cầu.
       lastResult = {
-        // Giữ ảnh màu gốc và mặt nạ chuẩn nếu nguồn mô phỏng cung cấp.
-        ...data, rawImage: request.sample.image, truth: request.sample.truth,
+        ...data, rawImage: request.image,
         // Lưu ngưỡng và hạng lúc gửi vì người dùng có thể đã kéo thanh trong lúc tính.
         threshold: request.threshold, rank: request.rank,
       };
@@ -676,28 +664,33 @@ export function mountWebcam(root) {
     return current;
   }
 
-  // Kết thúc thu mẫu và yêu cầu phân rã ma trận D = [x₁ … xₜ].
-  function learn() {
-    // Giữ trọn danh sách vectơ nền đã thu, mỗi vectơ ứng với một khung.
-    frames = captureFrames;
-    // Ngừng nối khung mới vào ma trận mẫu.
-    captureFrames = undefined;
-    // Tạo mã riêng cho lượt học.
+  // Bắt cả lỗi đồng bộ khi trình duyệt chặn khởi tạo Worker.
+  function requestModel(kind, fields, transfer = []) {
     const id = ++serial;
-    // Đánh dấu đang chờ Worker trả về cơ sở.
-    pending = { id };
-    // Thông báo bắt đầu phần tính toán nặng.
-    status('Đang phân rã SVD các khung nền…', 'working');
-    // Giữ các nút liên quan ở trạng thái chờ.
+    pending = { id, kind };
     updateControls();
-    // Gửi t cột xám, mỗi cột dài 160 × 120. Worker sẽ dựng D rồi gọi svd().
-    (worker ?? initializeWorker()).postMessage({ id, kind: 'learn', frames, pixelCount: width * height, channels: 1 });
+    try {
+      getWorker().postMessage({ id, kind, width, height, compact: true, ...fields }, transfer);
+    } catch (error) {
+      worker?.terminate();
+      worker = undefined;
+      clearLearning();
+      status('Không gửi được dữ liệu tới Worker SVD. ' + error.message, 'error');
+    }
+  }
+
+  function learn() {
+    const frames = captureFrames;
+    captureFrames = undefined;
+    status('Đang học nền bằng Python và NumPy…', 'working');
+    requestModel('learn', { frames, pixelCount: width * height, channels: 1 },
+      frames.map(frame => frame.buffer));
   }
 
   // Gửi một ảnh để ước lượng nền bằng phép chiếu lên k hướng đã học.
-  function sendFrame(sample) {
+  function sendFrame(image) {
     // Chỉ gửi khi đã có mô hình, có ảnh và Worker đang rảnh.
-    if (!trained || pending || !sample || !worker) return;
+    if (!trained || pending || !image || !worker) return;
     // Yêu cầu này đã mang các thay đổi tham số mới nhất.
     dirty = false;
     // Đặt mã để đối chiếu khi nhận kết quả.
@@ -706,16 +699,12 @@ export function mountWebcam(root) {
     const rank = currentRank();
     // Lưu ngưỡng phân loại tiền cảnh cùng thời điểm.
     const threshold = numeric('quick-threshold');
-    // Dàn ảnh màu thành một vectơ mức xám x.
-    const frame = toVector(sample.image);
-    // Giữ cả ảnh gốc để khôi phục màu khi nhận mặt nạ.
-    pending = { id, sample, rank, threshold };
-    // Chuyển tác vụ tách nền sang luồng tính toán.
+    // Giữ RGBA gốc để vẽ tiền cảnh và cho phép thay đổi k khi đóng băng.
+    pending = { id, image, rank, threshold };
     worker.postMessage({
-      // Chỉ yêu cầu kết quả SVD và truyền lựa chọn hiệu chỉnh sáng hiện tại.
-      id, kind: 'separate', frame, rank, threshold, compareMean: false, stabilize: get('quick-stabilize').checked,
-    // Chuyển quyền sở hữu vùng nhớ của vectơ, tránh sao chép thêm 19.200 số.
-    }, [frame.buffer]);
+      id, kind: 'separate', frame: image.data, rank, threshold,
+      compact: true, stabilize: get('quick-stabilize').checked,
+    });
   }
 
   // Đề nghị tính lại sau khi thay hạng, ngưỡng hoặc tùy chọn ổn định sáng.
@@ -733,9 +722,9 @@ export function mountWebcam(root) {
     // Chỉ giữ khi đã có kết quả và khung chưa bị đóng băng.
     if (!lastResult || frozen) return;
     // Dùng ảnh gốc đúng với kết quả người xem đang thấy.
-    frozen = { image: lastResult.rawImage, truth: lastResult.truth };
+    frozen = lastResult.rawImage;
     // Hiển thị lại khung đã chọn, tránh lệch với khung camera vừa tới.
-    quickInputContext.putImageData(frozen.image, 0, 0);
+    quickInputContext.putImageData(frozen, 0, 0);
     // Tính lại trên chính ảnh cố định.
     reprocess();
     // Đổi nhãn nút thành thao tác phát tiếp.
@@ -750,6 +739,7 @@ export function mountWebcam(root) {
     if (!frozen) return;
     // Bỏ tham chiếu tới ảnh cố định để vòng vẽ lấy khung tiếp theo.
     frozen = undefined;
+    previousTime = undefined;
     // Cập nhật nút đóng băng.
     updateControls();
     // Báo đã trở lại chế độ trực tiếp.
@@ -760,16 +750,12 @@ export function mountWebcam(root) {
   function emitFrame(now) {
     // Biến chung cho ảnh RGBA của cả hai loại nguồn.
     let image;
-    // Chỉ cảnh mô phỏng mới có mặt nạ chuẩn để tham chiếu.
-    let truth;
     if (source === 'simulation') {
       if (previousTime !== undefined) elapsed += (now - previousTime) / 1000;
       previousTime = now;
       const result = studyFrame(width, height, { elapsed, object: quickStep === 1 });
       // Bọc các byte RGBA thành ảnh mà canvas có thể hiển thị.
       image = new ImageData(result.data, width, height);
-      // Giữ lại mặt nạ thật do bộ mô phỏng biết sẵn.
-      truth = result.truth;
     // Với camera, cần cắt ảnh về cùng tỉ lệ trước khi đổi kích thước.
     } else {
       // Đọc chiều ngang thực tế của video.
@@ -792,8 +778,7 @@ export function mountWebcam(root) {
       if (captureFrames.length === 0) captureStartedAt = now;
       const sampleInterval = webcamCaptureDurationMs / (sampleCount() - 1);
       if (now - captureStartedAt < captureFrames.length * sampleInterval) return;
-      // Nối vectơ điểm ảnh làm cột tiếp theo của D.
-      captureFrames.push(toVector(image));
+      captureFrames.push(image.data);
       // Khi đủ số cột, chuyển sang tính SVD.
       if (captureFrames.length === sampleCount()) learn();
       // Khi còn thiếu, cập nhật bộ đếm số khung.
@@ -801,7 +786,7 @@ export function mountWebcam(root) {
     // Ngoài quá trình thu, ảnh mới là dữ liệu cần tách.
     } else {
       // Giữ lại ảnh gần nhất để xử lý lại khi người dùng thay đổi tham số.
-      lastInput = { image, truth };
+      lastInput = image;
       // Gửi ảnh nếu mô hình đã sẵn sàng.
       sendFrame(lastInput);
     }
@@ -864,10 +849,8 @@ export function mountWebcam(root) {
     elapsed = 0;
     previousTime = undefined;
     lastTick = -Infinity;
-    const id = ++serial;
-    pending = { id };
-    status('Đang nạp nền mô phỏng đã lưu…', 'working');
-    initializeWorker().postMessage({ id, kind: 'load-study', width, height });
+    status(worker ? 'Đang nạp nền mô phỏng đã lưu…' : 'Đang khởi tạo Python, NumPy và nạp nền mô phỏng…', 'working');
+    requestModel('load-study', {});
   }
 
   // Xin quyền sử dụng camera và nhận luồng video bất đồng bộ.
@@ -962,7 +945,7 @@ export function mountWebcam(root) {
     // Ghi nhận số cột mục tiêu cho lần thu.
     requestedSamples = next;
     // Học lại nếu camera còn đang thu hoặc phân rã.
-    if (source === 'camera' && (captureFrames || (frames && !trained))) startCapture();
+    if (source === 'camera' && (captureFrames || pending?.kind === 'learn')) startCapture();
     // Nếu camera đã học xong, giữ mô hình cho tới lúc bấm thu lại.
     else updateControls();
   }
@@ -1007,6 +990,8 @@ export function mountWebcam(root) {
     // Đánh dấu phiên đã đóng trước khi dừng các tác vụ đang chờ.
     disposed = true;
     // Tắt camera, hủy lịch vẽ và giải phóng Worker.
+    worker?.terminate();
+    worker = undefined;
     releaseSource();
   };
 }
