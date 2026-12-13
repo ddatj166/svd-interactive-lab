@@ -10,7 +10,7 @@ const tabs = [
     // Gợi ý cho người trình bày khi thao tác với ảnh.
     demo: '90 giây · Dán ảnh hoặc chọn ảnh mẫu, đổi k qua hai mốc và đối chiếu chi tiết ảnh với số hệ số cần lưu.',
     // Chỉ tải giao diện nén ảnh khi cần rồi gọi hàm mountCompression.
-    load: () => import('./compression/images.mjs'), mount: 'mountCompression',
+    load: () => import('./compression/images.mjs?v=33'), mount: 'mountCompression',
   },
   {
     // Liên kết #webcam mở trực tiếp bước thứ hai.

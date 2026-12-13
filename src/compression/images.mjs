@@ -240,7 +240,6 @@ export function mountCompression(root) {
   // • image-panes gắn mỗi data-pane với ảnh gốc A, ảnh dựng Aₖ hoặc phần dư A − Aₖ.
   // • image-spectrum ghép thanh hạng k với phổ σ, hai nhóm màu và chú giải.
   // • MathML dùng cùng k cho chỉ số dưới A và cận trên tổng σᵢuᵢvᵢᵀ.
-  // • compression-energy-meter nhận tỷ lệ tổng σᵢ² được giữ trên tổng σᵢ².
   // • image-components chứa từng nhóm bốn ảnh hạng 1, màu thể hiện dấu của hệ số.
   root.innerHTML = `<div class="lab-grid image-lab image-compression">
     <aside class="panel controls image-controls" aria-label="Điều khiển thí nghiệm">
@@ -271,7 +270,40 @@ export function mountCompression(root) {
           ${canvasPane(config.error, 'error')}
         </div>
         <p class="image-residual-note muted">Vùng càng sáng có sai khác càng lớn. Giá trị hiển thị được khuếch đại để dễ quan sát.</p>
-        <div class="metrics image-metrics" data-area="metrics"></div>
+        <dl class="image-metrics" aria-label="Chỉ số nén ảnh">
+          <div class="image-metric">
+            <dt>Sai số Frobenius <small>trước lượng tử hóa</small></dt>
+            <dd class="image-metric-value" data-text="frobeniusError">—</dd>
+            <dd class="image-metric-formula">
+              <math aria-label="Chuẩn Frobenius của A trừ A k">
+                <msub><mrow><mo>‖</mo><mi>A</mi><mo>−</mo><msub><mi>A</mi><mi>k</mi></msub><mo>‖</mo></mrow><mi>F</mi></msub>
+              </math>
+            </dd>
+          </div>
+          <div class="image-metric">
+            <dt>Hệ số SVD <small>so với pixel-kênh gốc</small></dt>
+            <dd class="image-metric-value" data-text="coefficientCount">—</dd>
+            <dd class="image-metric-formula">
+              <math aria-label="Tỷ lệ hệ số cần lưu rho k bằng k nhân một cộng m cộng n, chia cho m nhân n">
+                <msub><mi>ρ</mi><mi>k</mi></msub><mo>=</mo>
+                <mfrac>
+                  <mrow><mi>k</mi><mo>(</mo><mn>1</mn><mo>+</mo><mi>m</mi><mo>+</mo><mi>n</mi><mo>)</mo></mrow>
+                  <mrow><mi>m</mi><mi>n</mi></mrow>
+                </mfrac>
+              </math>
+            </dd>
+          </div>
+          <div class="image-metric">
+            <dt>Mức giảm hệ số</dt>
+            <dd class="image-metric-value" data-text="coefficientReduction">—</dd>
+            <dd class="image-metric-formula">
+              <math aria-label="Một trừ tỷ lệ hệ số cần lưu rho k, nhân một trăm phần trăm">
+                <mo>(</mo><mn>1</mn><mo>−</mo><msub><mi>ρ</mi><mi>k</mi></msub><mo>)</mo>
+                <mo>×</mo><mn>100</mn><mo>%</mo>
+              </math>
+            </dd>
+          </div>
+        </dl>
       </section>
       <section class="panel image-plot-panel image-spectrum" aria-label="Phổ giá trị kỳ dị">
         <div class="image-spectrum-rank">
@@ -298,13 +330,8 @@ export function mountCompression(root) {
             <msub><mi>σ</mi><mi>i</mi></msub><msub><mi>u</mi><mi>i</mi></msub>
             <msubsup><mi>v</mi><mi>i</mi><mi>T</mi></msubsup>
           </math>
-          <div class="image-spectrum-energy">
-            <label for="compression-energy-meter">Năng lượng giữ lại</label>
-            <strong data-text="spectrumEnergy">—</strong>
-            <progress id="compression-energy-meter" max="1"></progress>
-          </div>
         </div>
-        <p class="muted image-plot-note" data-text="plotLegend">Đang chờ dữ liệu ảnh…</p>
+        <p class="muted image-plot-note" data-text="plotLegend"></p>
       </section>
       <section class="panel image-components" aria-labelledby="image-components-title">
         <h2 id="image-components-title">Thành phần hạng 1</h2>
@@ -616,38 +643,15 @@ export function mountCompression(root) {
     label('formulaRank', kept);
     // Đặt cận trên cho tổng các thành phần hạng 1.
     label('formulaLimit', kept);
-    // Ma trận toàn 0 có tỷ lệ năng lượng không xác định.
-    label('spectrumEnergy', result.energy == null ? '—' : number.format(result.energy * 100) + '%');
-    // Lấy thanh đo năng lượng có thang từ 0 tới 1.
-    const progress = query('#compression-energy-meter');
-    // Dùng tỷ lệ chưa nhân 100 để thanh đo hiển thị đúng.
-    progress.value = result.energy ?? 0;
-    // Đọc tỷ lệ dưới dạng phần trăm cho trình đọc màn hình.
-    progress.setAttribute('aria-valuetext', result.energy == null ? 'Không xác định' : number.format(result.energy * 100) + '%');
     // Cập nhật các số bên cạnh thanh trượt sau khi chặn giới hạn.
     for (const id of imageLabels) setReadout(id);
     // Hiển thị riêng chi phí phân rã và chi phí dựng ảnh.
     label('status', `SVD ${number.format(factorTime)} ms · Dựng ${number.format(renderTime)} ms`);
     // Ảnh đã vẽ xong nên có thể xuất PNG.
     query('[data-action="download"]').disabled = false;
-    // PSNR có thể là vô hạn nếu hai ảnh trùng nhau.
-    const format = v => v === Infinity ? '+∞' : number.format(v);
-    // Chuẩn Frobenius đo độ lớn của toàn bộ sai số trước khi làm tròn pixel.
-    const metrics = [['‖R‖F trước lượng tử hóa', format(result.frobeniusError)]];
-    // Đối chiếu số hệ số SVD cần lưu với số giá trị ảnh gốc.
-    metrics.push(['Hệ số SVD / pixel-kênh', `${format(result.savedCount)} / ${format(result.originalCount)}`],
-      // Tỷ lệ giảm có thể âm nếu dùng quá nhiều thành phần.
-      ['Mức giảm hệ số', format(result.reduction) + '%'],
-      // Với k = 0, không chia cho số hệ số bằng 0.
-      ['Hệ số nén', result.savedCount ? format(result.ratio) + '×' : '—']);
-    // Đánh giá PSNR sau khi dựng lại ảnh.
-    metrics.push(['PSNR bản dựng', format(result.metricAfter.psnr) + ' dB'],
-      // Ghi thêm MSE sau xử lý để đối chiếu.
-      ['MSE bản dựng', format(result.metricAfter.mse)]);
-    // Chuyển từng cặp tên và giá trị thành một ô số liệu.
-    query('[data-area="metrics"]').innerHTML = metrics.map(([title, val]) =>
-      // Ghép các ô trong cùng vùng kết quả.
-      `<div class="metric"><span>${title}</span><strong>${val}</strong></div>`).join('');
+    label('frobeniusError', number.format(result.frobeniusError));
+    label('coefficientCount', `${number.format(result.savedCount)} / ${number.format(result.originalCount)}`);
+    label('coefficientReduction', number.format(result.reduction) + '%');
     // Vẽ phổ hoặc đường theo chế độ hiện tại.
     drawPlot(result);
     // Hiện từng số hạng nếu Worker có trả ảnh thành phần.
@@ -699,9 +703,7 @@ export function mountCompression(root) {
       const visible = result.spectrum.subarray(0, Math.max(30, kept + 8));
       // Ghi nhãn chỉ số của cột cuối đang thấy.
       label('lastIndex', visible.length);
-      // Nếu cắt bớt phần đuôi, cho biết số cột thực so với toàn phổ.
-      label('plotLegend', visible.length < result.spectrum.length
-        ? `Hiện ${visible.length} giá trị đầu trong tổng số ${result.spectrum.length}.` : '');
+      label('plotLegend', '');
       // Đếm thành phần giữ trên toàn bộ phổ.
       label('retained', `Giữ lại (${kept})`);
       // Đếm phần loại bỏ, kể cả các cột ngoài vùng thấy được.

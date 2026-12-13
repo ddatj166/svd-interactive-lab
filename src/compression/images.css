@@ -1,3 +1,13 @@
+@font-face {
+  font-family: "SVD Math";
+  src: url("../../assets/fonts/svd-math.otf") format("opentype");
+  font-display: swap;
+}
+
+.image-compression math {
+  font-family: "SVD Math", "STIX Two Math", "Cambria Math", math;
+}
+
 /* Ưu tiên thuộc tính hidden khi mã xử lý ảnh bật hoặc tắt điều khiển. */
 .image-lab [hidden] {
   display: none !important; /* Ưu tiên ẩn dù quy tắc khác yêu cầu hiển thị. */
@@ -151,29 +161,88 @@
   font-weight: 600; /* Tăng độ đậm so với chữ thường có trọng số 400. */
 }
 
-/* Chia chỉ số thành các cột rộng ít nhất 125px. */
-.image-lab .image-metrics {
-  display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
-  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); /* Xếp số cột tối đa vừa chỗ rồi chia đều phần dư. */
-  gap: .55rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
-  margin-top: 1rem; /* Chừa lề ngoài phía trên. */
+.image-result-panel {
+  container: image-result / inline-size;
 }
 
-/* Xếp tên chỉ số và giá trị theo chiều dọc. */
-.image-metrics .metric {
-  display: flex; /* Xếp phần tử con theo trục chính của Flexbox. */
-  flex-direction: column; /* Xếp các phần tử từ trên xuống. */
-  gap: .3rem; /* Giữ khoảng cách đều giữa các phần tử kề nhau. */
+.image-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin: 1rem 0 0;
 }
 
-/* Giữ chữ số cùng độ rộng để giá trị cập nhật ít làm lệch cột. */
-.image-metrics .metric strong {
-  font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
+.image-metric {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: .4rem;
+  min-width: 0;
+  padding: .85rem clamp(.7rem, 2cqi, 1rem);
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
 }
 
-/* Thu nhỏ nhãn chỉ số để làm nổi bật giá trị. */
-.image-metrics .metric span {
-  font-size: .78rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
+.image-metric dt {
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.image-metric dt small {
+  display: block;
+  font-size: .73rem;
+  font-weight: 400;
+}
+
+.image-metric dd {
+  margin: 0;
+}
+
+.image-metric-value {
+  color: var(--ink);
+  font-size: clamp(1rem, 3.2cqi, 1.55rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.image-metric-formula {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.25rem;
+  padding-block-start: .3rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--accent-dark);
+}
+
+.image-metric-formula math {
+  font-size: 1.05rem;
+}
+
+@container image-result (width < 29rem) {
+  .image-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .image-metric {
+    grid-row: auto;
+    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: .75rem;
+  }
+
+  .image-metric-value {
+    text-align: end;
+  }
+
+  .image-metric-formula {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Căn giữa biểu đồ và giữ tỷ lệ khi thu nhỏ theo bề rộng khung. */
@@ -199,8 +268,7 @@
 }
 
 /* Dành phần rộng cho nhãn, cột tự co bên phải cho số đo. */
-.image-spectrum-rank,
-.image-spectrum-energy {
+.image-spectrum-rank {
   display: grid; /* Bố trí phần tử con trong lưới hàng và cột. */
   grid-template-columns: 1fr auto; /* Chừa cột vừa số đo, nhãn nhận chiều ngang còn lại. */
   align-items: baseline; /* Căn theo đường chân chữ dù cỡ chữ khác nhau. */
@@ -212,9 +280,8 @@
   font-weight: 650; /* Tăng độ đậm so với chữ thường có trọng số 400. */
 }
 
-/* Dùng chữ số đậm, cùng độ rộng cho hạng và mức năng lượng. */
-.image-spectrum-rank output,
-.image-spectrum-energy strong {
+/* Dùng chữ số đậm, cùng độ rộng cho hạng. */
+.image-spectrum-rank output {
   font-variant-numeric: tabular-nums; /* Mỗi chữ số chiếm cùng bề rộng. */
   font-weight: 700; /* Tăng độ đậm so với chữ thường có trọng số 400. */
 }
@@ -314,43 +381,6 @@
 .image-spectrum-summary math {
   margin-block: 1.5rem; /* Chừa lề ngoài phía trên và dưới công thức. */
   font-size: 1.2rem; /* Đặt cỡ chữ theo đơn vị rem của trang. */
-}
-
-/* Làm dịu tên chỉ số để nổi bật tỷ lệ năng lượng. */
-.image-spectrum-energy label {
-  color: var(--muted); /* Dùng màu chữ phụ. */
-}
-
-/* Trải thanh năng lượng hết hai cột và đặt nền cho phần còn trống. */
-.image-spectrum-energy progress {
-  grid-column: 1 / -1; /* Chiếm toàn bộ các cột. */
-  appearance: none; /* Tự định dạng thay cho kiểu mặc định của trình duyệt. */
-  display: block; /* Đặt thành khối riêng trên một hàng. */
-  width: 100%; /* Dùng hết chiều rộng vùng chứa. */
-  height: .5rem; /* Cố định chiều cao. */
-  margin-top: .6rem; /* Chừa lề ngoài phía trên. */
-  border: 0; /* Bỏ đường viền mặc định. */
-  border-radius: 1rem; /* Bo đều bốn góc. */
-  background: #e8dff4; /* Dùng nền nhạt để làm nổi nội dung. */
-  accent-color: #6745a9; /* Tô màu nhấn cho phần được chọn của điều khiển gốc. */
-}
-
-/* Vẽ rãnh nền của thanh năng lượng trên Chrome và Safari. */
-.image-spectrum-energy progress::-webkit-progress-bar {
-  border-radius: 1rem; /* Bo đều bốn góc. */
-  background: #e8dff4; /* Dùng nền nhạt để làm nổi nội dung. */
-}
-
-/* Tô tím phần năng lượng được giữ trên Chrome và Safari. */
-.image-spectrum-energy progress::-webkit-progress-value {
-  border-radius: 1rem; /* Bo đều bốn góc. */
-  background: #6745a9; /* Tô nền màu tím cho phần được giữ. */
-}
-
-/* Tô tím phần năng lượng được giữ trên Firefox. */
-.image-spectrum-energy progress::-moz-progress-bar {
-  border-radius: 1rem; /* Bo đều bốn góc. */
-  background: #6745a9; /* Tô nền màu tím cho phần được giữ. */
 }
 
 /* Tạo khoảng cách giữa biểu đồ và nhóm lựa chọn. */
